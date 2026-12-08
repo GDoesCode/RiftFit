@@ -90,7 +90,8 @@ class RiftFitDatabase:
             "team": "RED" if p.get("teamId") == 200 else "BLUE",
             "individual_position": "SUPPORT" if p.get("individualPosition") == "UTILITY" else p.get("individualPosition"),
             "gold_earned": p.get("goldEarned"),
-            "total_minions_killed": p.get("totalMinionsKilled") + p.get("neutralMinionsKilled")
+            "total_minions_killed": p.get("totalMinionsKilled") + p.get("neutralMinionsKilled"),
+            "vision_score": p.get("visionScore", 0)
         }
     
     def create_summoner_payload(self, p):

@@ -28,7 +28,7 @@ export default function MatchList({ matches, ticks }: Props) {
                 <strong>{m.champion ?? "Unknown"}</strong>
                 <span className="muted">
                   {m.kills ?? "?"}/{m.deaths ?? "?"}/{m.assists ?? "?"}
-                  {m.cs != null && m.duration_sec ? ` · ${(m.cs / (m.duration_sec / 60)).toFixed(1)} CS/min` : ""}
+                  {statLine(m)}
                 </span>
                 <span className="muted small">
                   {new Date(m.played_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
@@ -62,6 +62,15 @@ export default function MatchList({ matches, ticks }: Props) {
       )}
     </section>
   );
+}
+
+// Supports are punished on vision score, so show that instead of CS for them
+function statLine(m: MatchPunishment) {
+  if (!m.duration_sec) return "";
+  const mins = m.duration_sec / 60;
+  if (m.position === "SUPPORT" && m.vision_score != null) return ` · ${(m.vision_score / mins).toFixed(1)} vision/min`;
+  if (m.cs != null) return ` · ${(m.cs / mins).toFixed(1)} CS/min`;
+  return "";
 }
 
 function chipText(ex: Exercise, n: number) {

@@ -85,14 +85,20 @@ class RiotTrackerOverlay:
                     if status == "LIVE":
                         deaths = actual_data.get("deaths", 0)
                         cs_min = actual_data.get("cs_min", 0)
+                        vision_min = actual_data.get("vision_min", 0)
                         
                         # Calculated workout requirements (keeping your multiplier logic)
                         pushups = deaths * 1
-                        situps = max(0, 10 - cs_min) * 1
+                        # The tracker picks CS or vision (supports) and sends the sit-ups it worked out
+                        situps = actual_data.get("situps", max(0, 10 - cs_min) * 1)
+                        if actual_data.get("situps_basis") == "vision":
+                            situps_line = f"👁 Vision/Min: {vision_min} ({situps} SU)"
+                        else:
+                            situps_line = f"🟢 CS/Min: {cs_min} ({situps} SU)"
                         
                         # Dynamically change text colors based on state performance vibes
                         self.label.config(
-                            text=f"🔴 Deaths: {deaths} ({pushups} PU)\n🟢 CS/Min: {cs_min} ({situps} SU)",
+                            text=f"🔴 Deaths: {deaths} ({pushups} PU)\n{situps_line}",
                             fg="#FF3333" if deaths > 3 else "#00FF00"
                         )
                     else:

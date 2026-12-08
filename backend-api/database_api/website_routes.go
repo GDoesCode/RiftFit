@@ -62,6 +62,8 @@ type webPunishment struct {
 	Deaths       *int64    `json:"deaths"`
 	Assists      *int64    `json:"assists"`
 	CS           *int64    `json:"cs"`
+	Position     *string   `json:"position"`
+	VisionScore  *int64    `json:"vision_score"`
 	Pushups      int64     `json:"pushups"`
 	Situps       int64     `json:"situps"`
 	PlankMinutes int64     `json:"plank_minutes"`
@@ -150,6 +152,7 @@ func registerWebsiteGroup(g *gin.RouterGroup, db *sql.DB) {
 			       m.game_start_timestamp,
 			       m.queue_id, m.game_mode, m.game_duration,
 			       pa.champion, pa.kills, pa.deaths, pa.assists, pa.total_minions_killed,
+			       pa.position, pa.vision_score,
 			       COALESCE(p.deaths_pushups, 0), COALESCE(p.cs_situps, 0),
 			       COALESCE(p.loss_planks, 0), COALESCE(p.demotion_runs, 0)
 			FROM punishments p
@@ -170,6 +173,7 @@ func registerWebsiteGroup(g *gin.RouterGroup, db *sql.DB) {
 			var startMs sql.NullInt64
 			if err := rows.Scan(&p.MatchID, &startMs, &p.QueueID, &p.GameMode, &p.DurationSec,
 				&p.Champion, &p.Kills, &p.Deaths, &p.Assists, &p.CS,
+				&p.Position, &p.VisionScore,
 				&p.Pushups, &p.Situps, &p.PlankMinutes, &p.Runs); err != nil {
 				webError(c, err)
 				return

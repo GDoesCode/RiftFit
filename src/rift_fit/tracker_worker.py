@@ -4,9 +4,10 @@ import socket
 import overlay
 import threading
 import multiprocessing
-from config import DEATH_PUNISHMENT_MULTIPLIER, CS_PUNISHMENT_MULTIPLIER, LOSS_PUNISHMENT_MULTIPLIER, DEMOTION_PUNISHMENT_MULTIPLIER, Tier, Rank
+from config import DEATH_PUNISHMENT_MULTIPLIER, LOSS_PUNISHMENT_MULTIPLIER, DEMOTION_PUNISHMENT_MULTIPLIER, Tier, Rank
 from riot_api import RiotAPIClient
 from database import RiftFitDatabase
+from punishments import situps_for, participant_position
 
 class LiveTrackerWorker:
     def __init__(self, puuid, game_name, tag_line, api_client: RiotAPIClient, db: RiftFitDatabase):
@@ -92,11 +93,17 @@ class LiveTrackerWorker:
                     game_time_sec = int(live_data.get("gameData", {}).get("gameTime", 0))
                     game_mins = max(1, (game_time_sec + 30) // 60)
                     cs_per_min = (scores.get("creepScore", 0) + (game_mins // 2)) // game_mins
-                    
+                    # The live client calls vision score "wardScore"
+                    vision_per_min = round(scores.get("wardScore", 0) / game_mins, 1)
+                    situps, basis = situps_for(your_data.get("position"), cs_per_min, vision_per_min)
+
                     self.send_data_to_overlay({
                         "status": "LIVE",
                         "deaths": d,
-                        "cs_min": cs_per_min
+                        "cs_min": cs_per_min,
+                        "vision_min": vision_per_min,
+                        "situps": situps,
+                        "situps_basis": basis
                     })
 
                     current_kda = (k, d, a)
@@ -165,15 +172,18 @@ class LiveTrackerWorker:
             rank_before = db_rank_before
         if your_part:
             punishments = self.calculate_punishments(match_id, self.puuid, your_part, info.get("gameDuration"), your_part.get("win"), rank_before, rank_after)
-            print(f"\n[WORKOUT WORKBOOK REQUIRED]:\n -> 🏃 Push-ups: {punishments['death_pushups']}\n -> 🏋️ Sit-ups: {punishments['cs_situps']}\n -> 🪵 Planks: {punishments['loss_planks']} min\n -> 👟 Penalty Runs: {punishments['demotion_runs']} km")
+            print(f"\n[WORKOUT WORKBOOK REQUIRED]:\n -> 🏃 Push-ups: {punishments['death_pushups']}\n -> 🏋️ Sit-ups: {punishments['cs_situps']} ({'vision' if punishments.get('situps_basis') == 'vision' else 'CS'})\n -> 🪵 Planks: {punishments['loss_planks']} min\n -> 👟 Penalty Runs: {punishments['demotion_runs']} km")
 
     def calculate_punishments(self, match_id, puuid, participant_data, match_duration, was_win, rank_before, rank_after):
         deaths = participant_data.get("deaths", 0)
         minions = participant_data.get("totalMinionsKilled", 0) + participant_data.get("neutralMinionsKilled", 0)
-        cs_per_min = int((minions + max(1, match_duration / 60)) // max(1, match_duration / 60)) #(scores.get("creepScore", 0) + (game_mins // 2)) // game_mins
-        
+        game_mins = max(1, match_duration / 60)
+        cs_per_min = int((minions + game_mins) // game_mins) #(scores.get("creepScore", 0) + (game_mins // 2)) // game_mins
+        vision_per_min = participant_data.get("visionScore", 0) / game_mins
+
         death_pushups = deaths * DEATH_PUNISHMENT_MULTIPLIER
-        cs_situps = max(0, (10 - cs_per_min)) * CS_PUNISHMENT_MULTIPLIER
+        # Supports are judged on vision score per minute, everyone else on CS per minute
+        cs_situps, situps_basis = situps_for(participant_position(participant_data), cs_per_min, vision_per_min)
         loss_planks = LOSS_PUNISHMENT_MULTIPLIER if not was_win else 0
         demotion_runs = 0
         
@@ -190,7 +200,7 @@ class LiveTrackerWorker:
         punishments = self.db.create_punishment_payload(match_id, puuid, death_pushups, cs_situps, loss_planks, demotion_runs)
         self.db.store_punishment(punishments)
 
-        return punishments
+        return {**punishments, "situps_basis": situps_basis}
     
     @staticmethod
     def solo_rank_entry(rank):

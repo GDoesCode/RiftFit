@@ -41,6 +41,7 @@ erDiagram
         text position
         integer gold_earned
         integer total_minions_killed
+        integer vision_score
     }
 
     LIVE_GAMES {
