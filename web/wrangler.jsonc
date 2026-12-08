@@ -1,0 +1,9 @@
+// Cloudflare Worker config for the static site. Lets both `wrangler deploy`
+// (production) and `wrangler versions upload` (preview builds for PRs) work.
+{
+  "name": "riftfit",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}
