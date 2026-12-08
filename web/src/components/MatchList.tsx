@@ -1,0 +1,90 @@
+import { useState } from "react";
+import type { Exercise, MatchPunishment } from "../types";
+import { EXERCISES } from "../types";
+import type { useTicks } from "../ticks";
+
+type Props = { matches: MatchPunishment[]; ticks: ReturnType<typeof useTicks> };
+
+const PAGE = 15;
+
+export default function MatchList({ matches, ticks }: Props) {
+  const [shown, setShown] = useState(PAGE);
+
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Punishments</h2>
+        <span className="muted small">Ticks are saved on this device for now.</span>
+      </div>
+      <ul className="matches">
+        {matches.slice(0, shown).map((m) => {
+          const owed = EXERCISES.filter((ex) => m[ex.key] > 0);
+          const allDone = owed.length > 0 && owed.every((ex) => ticks.isDone(m.match_id, ex.key));
+          const won = m.plank_minutes === 0;
+          return (
+            <li key={m.match_id} className={allDone ? "match done" : "match"}>
+              <div className="match-info">
+                <span className={won ? "result win" : "result loss"}>{won ? "Win" : "Loss"}</span>
+                <strong>{m.champion ?? "Unknown"}</strong>
+                <span className="muted">
+                  {m.kills ?? "?"}/{m.deaths ?? "?"}/{m.assists ?? "?"}
+                  {m.cs != null && m.duration_sec ? ` · ${(m.cs / (m.duration_sec / 60)).toFixed(1)} CS/min` : ""}
+                </span>
+                <span className="muted small">
+                  {new Date(m.played_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                </span>
+              </div>
+              <div className="chips">
+                {owed.length === 0 && <span className="muted">Nothing owed. Clean game!</span>}
+                {owed.map((ex) => (
+                  <Chip
+                    key={ex.key}
+                    label={chipText(ex.key, m[ex.key])}
+                    color={ex.color}
+                    done={ticks.isDone(m.match_id, ex.key)}
+                    onToggle={() => ticks.toggle(m.match_id, ex.key)}
+                  />
+                ))}
+                {owed.length > 1 && (
+                  <button className="link" onClick={() => ticks.setMatch(m.match_id, owed.map((ex) => ex.key), !allDone)}>
+                    {allDone ? "Undo all" : "All done"}
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {shown < matches.length && (
+        <button className="more" onClick={() => setShown(shown + PAGE)}>
+          Show more ({matches.length - shown} left)
+        </button>
+      )}
+    </section>
+  );
+}
+
+function chipText(ex: Exercise, n: number) {
+  switch (ex) {
+    case "pushups":
+      return `${n} push-up${n === 1 ? "" : "s"}`;
+    case "situps":
+      return `${n} sit-up${n === 1 ? "" : "s"}`;
+    case "plank_minutes":
+      return `${n} min plank`;
+    case "runs":
+      return `${n} run${n === 1 ? "" : "s"}`;
+  }
+}
+
+function Chip({ label, color, done, onToggle }: { label: string; color: string; done: boolean; onToggle: () => void }) {
+  return (
+    <label className={done ? "chip done" : "chip"} style={{ "--c": color } as React.CSSProperties}>
+      <input type="checkbox" checked={done} onChange={onToggle} />
+      <span className="box" aria-hidden>
+        {done ? "✓" : ""}
+      </span>
+      {label}
+    </label>
+  );
+}
