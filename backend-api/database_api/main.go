@@ -16,10 +16,10 @@ import (
 // ==========================================
 
 type SummonerPayload struct {
-	Puuid           string `json:"puuid"                binding:"required"`
-	RiotIdGameName  string `json:"riot_id_game_name"    binding:"required"`
-	ProfileIconId   int    `json:"profile_icon_id"      binding:"required"`
-	SummonerLevel   int    `json:"summoner_level"       binding:"required"`
+	Puuid          string `json:"puuid"                binding:"required"`
+	RiotIdGameName string `json:"riot_id_game_name"    binding:"required"`
+	ProfileIconId  int    `json:"profile_icon_id"`
+	SummonerLevel  int    `json:"summoner_level"`
 }
 
 type ParticipantPayload struct {
@@ -32,17 +32,17 @@ type ParticipantPayload struct {
 	Kda                float64 `json:"kda"`
 	Team               string  `json:"team"`
 	Position           string  `json:"individual_position"`
-	GoldEarned           int     `json:"gold_earned"`
-	TotalMinionsKilled  int     `json:"total_minions_killed"`
+	GoldEarned         int     `json:"gold_earned"`
+	TotalMinionsKilled int     `json:"total_minions_killed"`
 }
 
 type MatchPayload struct {
-	MatchId            string  `json:"match_id"                binding:"required"`
-	GameStartTimestamp  int64   `json:"game_start_timestamp"    binding:"required"`
-	GameMode            string  `json:"game_mode"`
-	GameDuration        int     `json:"game_duration"`
-	MapId               int     `json:"map_id"`
-	QueueId             int     `json:"queue_id"`
+	MatchId            string `json:"match_id"                binding:"required"`
+	GameStartTimestamp int64  `json:"game_start_timestamp"    binding:"required"`
+	GameMode           string `json:"game_mode"`
+	GameDuration       int    `json:"game_duration"`
+	MapId              int    `json:"map_id"`
+	QueueId            int    `json:"queue_id"`
 }
 
 type LiveSnapshotPayload struct {
@@ -62,12 +62,12 @@ type PunishmentPayload struct {
 }
 
 type RankPayload struct {
-	MatchId   string  `json:"match_id"        binding:"required"`
-	Puuid     string  `json:"puuid"           binding:"required"`
-	QueueType string  `json:"queue_type"      binding:"required"`
-	Tier      string  `json:"tier"            binding:"required"`
-	Rank      string  `json:"rank"            binding:"required"`
-	LP        int     `json:"league_points"   binding:"required"`
+	MatchId   string `json:"match_id"        binding:"required"`
+	Puuid     string `json:"puuid"           binding:"required"`
+	QueueType string `json:"queue_type"      binding:"required"`
+	Tier      string `json:"tier"            binding:"required"`
+	Rank      string `json:"rank"            binding:"required"`
+	LP        int    `json:"league_points"`
 }
 
 // ==========================================
@@ -83,9 +83,11 @@ type Handler struct {
 // ==========================================
 
 func main() {
-	connStr := os.Getenv("RIFT_FITNESS_TRACKER_DATABASE_URL")
+	// RIFTFIT_DATABASE_URL is the new name. The old name still works so the
+	// running service keeps starting until its environment file is updated.
+	connStr := getenvAny("RIFTFIT_DATABASE_URL", "RIFT_FITNESS_TRACKER_DATABASE_URL")
 	if connStr == "" {
-		log.Fatal("RIFT_FITNESS_TRACKER_DATABASE_URL environment variable is missing")
+		log.Fatal("RIFTFIT_DATABASE_URL environment variable is missing")
 	}
 
 	db, err := sql.Open("postgres", connStr)
@@ -121,7 +123,24 @@ func main() {
 		api.POST("/punishments", h.StorePunishment)
 	}
 
-	r.Run(":8000")
+	// Read-only routes for the riftfit.win website (website_routes.go).
+	RegisterWebsiteRoutes(r, db)
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8000"
+	}
+	log.Fatal(r.Run(":" + port))
+}
+
+// getenvAny returns the first non-empty environment variable out of names.
+func getenvAny(names ...string) string {
+	for _, n := range names {
+		if v := os.Getenv(n); v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func initDB(db *sql.DB) {
@@ -237,7 +256,7 @@ func (h *Handler) GetRankAtTime(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "No rank history found for this summoner"})
 			return
 		}
-		
+
 		log.Printf("Database error: %v", http_err) // Fixed logging variable
 		c.JSON(http.StatusInternalServerError, gin.H{"error": http_err.Error()})
 		return

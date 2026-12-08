@@ -1,4 +1,4 @@
-module rift_backend_api
+module riftfit/riot_api
 
 go 1.26.4
 
