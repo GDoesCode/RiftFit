@@ -5,7 +5,7 @@ Turn your League of Legends games into a workout. RiftFit tracks your stats live
 
 ## Download
 
-1. Go to the [latest release](https://github.com/GDoesCode/Rift-Fitness-Tracker/releases/latest).
+1. Go to the [latest release](https://github.com/GDoesCode/RiftFit/releases/latest).
 2. Download `RiftFit.exe` (or `RiftFit-Windows.zip` and extract it).
 3. Put it in its own folder and run it. Your settings (`user_config.json`) are saved next to wherever you run it from.
 
