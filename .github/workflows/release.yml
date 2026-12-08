@@ -37,7 +37,7 @@ jobs:
         env:
           RELEASE_VERSION: ${{ github.ref_name }}
         run: |
-          pyinstaller --noconfirm rift_fitness_tracker.spec
+          pyinstaller --noconfirm rift_fit.spec
 
       - name: Zip Executable Output
         shell: powershell
