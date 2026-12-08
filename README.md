@@ -1,112 +1,94 @@
-# Rift-Fitness-Tracker
-Track KDA for punishment system
-
-- Database PostgreSQL
--  Riot Developer Portal API
+# RiftFit
+Turn your League of Legends games into a workout. RiftFit tracks your stats live and after every match, then tells you how many push-ups, sit-ups, planks and runs you owe.
 
 # Join Discord: https://discord.gg/YH7PfEc5Ku
 
-## Overview
-Enhanced KDA tracker with live game monitoring and punishment system.
+## Download
 
-## Tables
+1. Go to the [latest release](https://github.com/GDoesCode/Rift-Fitness-Tracker/releases/latest).
+2. Download `RiftFit.exe` (or `RiftFit-Windows.zip` and extract it).
+3. Put it in its own folder and run it. Your settings (`user_config.json`) are saved next to wherever you run it from.
 
-### `live_games`
-Stores real-time K/D/A snapshots during active games (1 second polling).
-- `live_id` - Auto-incrementing ID
-- `game_id` - Active game ID
-- `puuid` - Your summoner PUUID
-- `timestamp` - When snapshot was taken (includes date)
-- `kills`, `deaths`, `assists` - Your current stats
+RiftFit is Windows only. On launch it checks GitHub for a newer release and offers to update itself in place.
 
-### `punishments`
-Records post-game penalties based on performance.
-- `punishment_id` - Auto-incrementing ID
-- `match_id` - Link to finished match
-- `puuid` - Your summoner PUUID
-- `timestamp` - When game ended (includes date)
-- `deaths_pushups` - Number of deaths (1 per death)
-- `cs_situps` - 1 if CS < 10/min, else 0
-- `loss_planks` - 1 minute plank if loss, else 0
-- `demotion_runs` - 5km run if rank dropped, else 0
-- `total_punishment_count` - Sum of all penalties
+## First run
 
-## Features
+Enter your Riot ID (e.g. `HideOnBush#KR1`). RiftFit looks up your account and remembers it, so next time it just says `Welcome back`. Delete `user_config.json` to switch accounts.
 
-### 1. Live Game Tracking
-**Mode: Option 2 or 3**
-
-Polls the Spectator API every 1 second to capture your live K/D/A during games.
-- Automatically detects when you're in an active game
-- Records pre-game rank for comparison
-- Stores all snapshots in `live_games` table
-- Press Ctrl+C to stop (will keep running until game ends otherwise)
-
-### 2. Punishment System
-**Automatic after game finishes**
-
-After every ranked game, calculates penalties:
-- **Deaths → Press-ups**: 1 push-up per death
-- **Low CS → Sit-ups**: 1 sit-up if CS < 10/min
-- **Loss → Plank**: 1 minute plank if you lost the game
-- **Demotion → Runs**: 5km run if you got demoted
-
-All stored in `punishments` table with timestamp (includes date).
-
-### 3. Three Operating Modes
-
-1. **Track Past 20 Games** (Option 1)
-   - Fetches last 20 games from Riot API
-   - Stores in matches/participants/summoners tables
-   - Can calculate punishments for those games
-
-2. **Track Live Game Only** (Option 2)
-   - Monitors active game in real-time
-   - Polls every 1 second
-   - Stores K/D/A snapshots
-   - Stops when game ends
-
-3. **Both Simultaneously** (Option 3)
-   - Uses threading (same application)
-   - Live tracker runs in background thread
-   - Main thread fetches past 20 games
-   - Both complete independently
-
-### Timestamp Format
-All new tables use PostgreSQL `TIMESTAMP` type, displaying dates like:
-`2026-05-19 14:30:45` (instead of epoch milliseconds)
-
-## Usage
-
-```bash
-python kda_tracker.py
-```
-
-Enter summoner name (e.g., `summonername#taghere`), then choose mode:
+Then choose a mode:
 
 ```
 Choose mode:
 1. Track past 20 games
 2. Track live game
 3. Both (live in background)
+4. Exit Application
 ```
 
-### Example Output
+Press Ctrl+C in any mode to return to the menu.
 
-**Live Game:**
+## Features
+
+### Live game tracking (modes 2 and 3)
+- Reads your K/D/A and CS from the League client running on your PC, so no API key is needed for the live part.
+- Polls every second while you're in a game and slows down in the lobby, post-game or when League is closed.
+- Saves a K/D/A snapshot every time it changes.
+- When the game closes, fetches the finished match and works out your punishments.
+
+### Overlay
+While live tracking, a small always-on-top, click-through overlay appears in the top-left corner of your screen. It shows your deaths and CS/min with the push-ups and sit-ups you're racking up, or the current status (`SCANNING...`, `IN LOBBY`, `LOADING...`, `PROCESSING...`, `POST GAME`, `CLIENT CLOSED`).
+
+### Past games (modes 1 and 3)
+Pulls your last 20 matches, skips any already recorded, and calculates punishments for the rest.
+
+### Punishments
+After every game:
+- **Deaths → Push-ups**: 1 push-up per death
+- **Low CS → Sit-ups**: 1 sit-up for each CS/min below 10
+- **Loss → Plank**: 1 minute plank if you lost
+- **Demotion → Run**: 1 penalty run if you dropped a rank
+
+Multipliers live in `src/rift_fitness_tracker/config.py`.
+
+### Example output
+
 ```
-[LIVE] Checking for active game...
-[LIVE] Game started! Tracking... (Game ID: NA1_12345678901)
-[LIVE] Pre-game rank: [{'tier': 'DIAMOND', 'rank': 'I', 'summonerName': 'JustG', ...}]
-[LIVE] K/D/A: 3/1/5
-[LIVE] K/D/A: 4/1/7
-[LIVE] K/D/A: 5/2/9
-[LIVE] Game ended!
+[WORKER] 🎮 Match Found! (ID: 1234567890)
+[LIVE STATS] KDA: 5/2/9 | CS/M: 7
+[WORKER] 🏁 Game closed. Transitioning to processing...
+
+[WORKOUT WORKBOOK REQUIRED]:
+ -> 🏃 Push-ups: 2
+ -> 🏋️ Sit-ups: 3
+ -> 🪵 Planks: 0 min
+ -> 👟 Penalty Runs: 0 km
 ```
 
-**Punishments:**
-```
-[PUNISHMENTS] Press-ups: 2, Sit-ups: 0, Planks: 0min, Runs: 0km
+## How it works
+
+- **Live data**: the League Live Client Data API and the League client (LCU) on your own PC.
+- **Riot API and database**: the app doesn't hold a Riot API key or connect to the database directly. Both go through a home server exposed with Tailscale Funnel (`PROXY_BASE_URL` in `config.py`), which proxies Riot API calls (`/api/riot`) and stores data in PostgreSQL (`/api`).
+- **Region**: EUW (`PLATFORM_URL` / `REGION_URL` in `config.py`).
+
+Tables: `summoners`, `matches`, `match_participants`, `live_games`, `punishments`, `rank_history`. See [database_schema.md](database_schema.md) for the full diagram.
+
+## Running from source
+
+Requires Windows and Python 3.13.
+
+```bash
+pip install -r requirements.txt
+python src/rift_fitness_tracker/main.py
 ```
 
-Rift Fitness Tracker isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+The update check is skipped when running from source.
+
+### Building the exe
+
+```bash
+pyinstaller --noconfirm rift_fitness_tracker.spec
+```
+
+This produces `dist/RiftFit.exe`. Pushing a tag like `v1.2.3` runs the release workflow, which builds the exe and publishes `RiftFit.exe` and `RiftFit-Windows.zip` to a GitHub release.
+
+RiftFit isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
