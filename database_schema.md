@@ -2,11 +2,11 @@
 
 ```mermaid
 erDiagram
-    SUMMONERS ||--o{ MATCH_PARTICIPANTS : participates_as
+    SUMMONERS ||--o{ PARTICIPANTS : participates_as
     SUMMONERS ||--o{ LIVE_GAMES : is_playing
     SUMMONERS ||--o{ PUNISHMENTS : receives
     SUMMONERS ||--o{ RANK_HISTORY : match_to_summoner_id
-    MATCHES ||--o{ MATCH_PARTICIPANTS : contains
+    MATCHES ||--o{ PARTICIPANTS : contains
     MATCHES ||--o{ PUNISHMENTS : results_in
     MATCHES ||--o{ RANK_HISTORY : match_to_match_id
 
@@ -15,6 +15,7 @@ erDiagram
         text puuid UK
         text riot_id_game_name
         integer profile_icon_id
+        integer summoner_level
     }
 
     MATCHES {
@@ -27,7 +28,7 @@ erDiagram
         integer queue_id
     }
 
-    MATCH_PARTICIPANTS {
+    PARTICIPANTS {
         bigint id PK
         bigint match_id FK
         bigint summoner_id FK
@@ -38,10 +39,8 @@ erDiagram
         real kda
         text team
         text position
-        text lane
         integer gold_earned
-        integer total_damage_dealt
-        integer minions_killed
+        integer total_minions_killed
     }
 
     LIVE_GAMES {

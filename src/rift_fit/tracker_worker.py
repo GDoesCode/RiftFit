@@ -122,7 +122,7 @@ class LiveTrackerWorker:
                     try:
                         m_ids = self.api.get_match_ids(self.puuid, count=1)
                         if m_ids:
-                            self.process_finished_game(m_ids[0])
+                            self.process_finished_game(m_ids[0], rank_before=self.rank_before)
                     except Exception as e:
                         print(f"[ERROR] Post-game routine failure: {e}")
                     
@@ -150,7 +150,7 @@ class LiveTrackerWorker:
 
             self.stop_event.wait(timeout=sleep_duration)
 
-    def process_finished_game(self, match_id, rank_after=None):
+    def process_finished_game(self, match_id, rank_after=None, rank_before=None):
         match = self.api.get_match(match_id)
         info = match["info"]
         if rank_after is None or rank_after.get("error") == "sql: no rows in result set":
@@ -159,9 +159,12 @@ class LiveTrackerWorker:
 
         self.db.store_match(self.db.create_match_payload(match_id, info))
 
-        your_part = self.process_participants(info)
+        your_part, db_rank_before = self.process_participants(info)
+        if rank_before is None:
+            # Historical sync has no live "before" rank, so fall back to the database
+            rank_before = db_rank_before
         if your_part:
-            punishments = self.calculate_punishments(match_id, self.puuid, your_part, info.get("gameDuration"), your_part.get("win"), self.rank_before, rank_after)
+            punishments = self.calculate_punishments(match_id, self.puuid, your_part, info.get("gameDuration"), your_part.get("win"), rank_before, rank_after)
             print(f"\n[WORKOUT WORKBOOK REQUIRED]:\n -> 🏃 Push-ups: {punishments['death_pushups']}\n -> 🏋️ Sit-ups: {punishments['cs_situps']}\n -> 🪵 Planks: {punishments['loss_planks']} min\n -> 👟 Penalty Runs: {punishments['demotion_runs']} km")
 
     def calculate_punishments(self, match_id, puuid, participant_data, match_duration, was_win, rank_before, rank_after):
@@ -175,8 +178,8 @@ class LiveTrackerWorker:
         demotion_runs = 0
         
         if rank_before and rank_after:
-            rb_entry = rank_before[1] if isinstance(rank_before, list) and len(rank_before) > 1 else None
-            ra_entry = rank_after[1] if isinstance(rank_after, list) and len(rank_after) > 1 else None
+            rb_entry = self.solo_rank_entry(rank_before)
+            ra_entry = self.solo_rank_entry(rank_after)
             
             if rb_entry and ra_entry:
                 rb_dict = {"Tier": rb_entry.get("tier", "UNKNOWN"), "Rank": rb_entry.get("rank", "")}
@@ -189,22 +192,35 @@ class LiveTrackerWorker:
 
         return punishments
     
+    @staticmethod
+    def solo_rank_entry(rank):
+        """Gets the solo queue entry from either a Riot API rank list or a database rank row."""
+        if isinstance(rank, list):
+            # Riot returns queues in no fixed order, so look for solo queue by name
+            return next((r for r in rank if r.get("queueType") == "RANKED_SOLO_5x5"), None)
+        if isinstance(rank, dict) and rank.get("tier") and rank.get("rank"):
+            return rank
+        return None
+
     def process_participants(self, info):
         your_part = None
+        your_rank_before = None
         for p in info["participants"]:
             self.db.upsert_summoner(self.db.create_summoner_payload(p))
             match_id = info.get("platformId") + "_" + str(info.get("gameId"))
             self.db.store_participant(self.db.create_participant_payload(match_id, p))
         
-            rank_before = self.db.get_rank_at_time(p.get("puuid"), info.get("gameStartTimestamp"))
+            # The server compares against Unix seconds; Riot's gameStartTimestamp is in milliseconds
+            rank_before = self.db.get_rank_at_time(p.get("puuid"), info.get("gameStartTimestamp") // 1000)
             if rank_before.get("error") == "sql: no rows in result set":
                 for rank_after in self.api.get_rank(p.get("puuid")):
                     self.db.store_rank(self.db.create_rank_payload(match_id, rank_after))
             if p.get("puuid") == self.puuid:
-                self.rank_before = rank_before
                 your_part = p
+                if not rank_before.get("error"):
+                    your_rank_before = rank_before
         # Return only after every participant is stored, not as soon as we find ourselves
-        return your_part
+        return your_part, your_rank_before
 
 #region Process Management Helpers
     def start_overlay_process(self):
