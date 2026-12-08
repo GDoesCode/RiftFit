@@ -181,8 +181,8 @@ class LiveTrackerWorker:
             if rb_entry and ra_entry:
                 rb_dict = {"Tier": rb_entry.get("tier", "UNKNOWN"), "Rank": rb_entry.get("rank", "")}
                 ra_dict = {"Tier": ra_entry.get("tier", "UNKNOWN"), "Rank": ra_entry.get("rank", "")}
-                result = (Rank[rb_dict["Rank"]].value + Tier[rb_dict["Tier"]].value) < (Rank[ra_dict["Rank"]].value + Tier[ra_dict["Tier"]].value)
-                if result:
+                demoted = (Rank[rb_dict["Rank"]].value + Tier[rb_dict["Tier"]].value) > (Rank[ra_dict["Rank"]].value + Tier[ra_dict["Tier"]].value)
+                if demoted:
                     demotion_runs = 1 * DEMOTION_PUNISHMENT_MULTIPLIER
         punishments = self.db.create_punishment_payload(match_id, puuid, death_pushups, cs_situps, loss_planks, demotion_runs)
         self.db.store_punishment(punishments)
