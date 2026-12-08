@@ -8,7 +8,13 @@
 // connection without the Funnel prefix.
 //
 // Every route is GET only and returns no secrets. CORS is allowed for
-// riftfit.win and the local Vite dev server.
+// riftfit.win, the riftfit Cloudflare Worker URL and the local Vite dev server.
+//
+// Devices on G's tailnet resolve the Funnel host name to a 100.x tailnet
+// address, which Chrome treats as a local network. Chrome then asks the visitor
+// for local network access and sends a preflight with
+// Access-Control-Request-Private-Network, which we answer below. Visitors off
+// the tailnet reach the public Funnel address and never see that prompt.
 package main
 
 import (
@@ -22,9 +28,10 @@ import (
 )
 
 var websiteOrigins = map[string]bool{
-	"https://riftfit.win":     true,
-	"https://www.riftfit.win": true,
-	"http://localhost:5173":   true,
+	"https://riftfit.win":                   true,
+	"https://www.riftfit.win":               true,
+	"https://riftfit.gdoescode.workers.dev": true,
+	"http://localhost:5173":                 true,
 }
 
 func websiteCORS() gin.HandlerFunc {
@@ -35,6 +42,9 @@ func websiteCORS() gin.HandlerFunc {
 			c.Header("Vary", "Origin")
 			c.Header("Access-Control-Allow-Methods", "GET, OPTIONS")
 			c.Header("Access-Control-Allow-Headers", "Content-Type")
+			if c.GetHeader("Access-Control-Request-Private-Network") == "true" {
+				c.Header("Access-Control-Allow-Private-Network", "true")
+			}
 		}
 		if c.Request.Method == http.MethodOptions {
 			c.AbortWithStatus(http.StatusNoContent)
