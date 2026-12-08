@@ -15,14 +15,16 @@ import (
 
 func main() {
 	// Load environment variables
-	// RIFTFIT_RIOT_API_KEY is the new name. The old name still works so the
-	// running service keeps starting until its environment file is updated.
-	apiKey := os.Getenv("RIFTFIT_RIOT_API_KEY")
-	if apiKey == "" {
-		apiKey = os.Getenv("RIFT_FITNESS_TRACKER_API_KEY")
+	// RIFT_FIT_API_KEY is the name to use. The older names still work so the
+	// service keeps starting whichever one its unit file sets.
+	var apiKey string
+	for _, name := range []string{"RIFT_FIT_API_KEY", "RIFTFIT_RIOT_API_KEY", "RIFT_FITNESS_TRACKER_API_KEY"} {
+		if apiKey = os.Getenv(name); apiKey != "" {
+			break
+		}
 	}
 	if apiKey == "" {
-		log.Fatal("RIFTFIT_RIOT_API_KEY environment variable is missing")
+		log.Fatal("RIFT_FIT_API_KEY environment variable is missing")
 	}
 
 	port := os.Getenv("PORT")

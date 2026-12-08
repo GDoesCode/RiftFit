@@ -13,12 +13,15 @@ the database API as `/matches`, and the website's `/api/web/...` arrives as `/we
 
 ## Environment
 
-| Service      | Variable               | Old name (still read)                |
-|--------------|------------------------|--------------------------------------|
-| database_api | `RIFTFIT_DATABASE_URL` | `RIFT_FITNESS_TRACKER_DATABASE_URL`  |
-| database_api | `PORT` (default 8000)  |                                      |
-| riot_api     | `RIFTFIT_RIOT_API_KEY` | `RIFT_FITNESS_TRACKER_API_KEY`       |
-| riot_api     | `PORT` (default 3000)  |                                      |
+| Service      | Variable                | Old names (still read)                                         |
+|--------------|-------------------------|----------------------------------------------------------------|
+| database_api | `RIFT_FIT_DATABASE_URL` | `RIFTFIT_DATABASE_URL`, `RIFT_FITNESS_TRACKER_DATABASE_URL`    |
+| database_api | `PORT` (default 8000)   |                                                                |
+| riot_api     | `RIFT_FIT_API_KEY`      | `RIFTFIT_RIOT_API_KEY`, `RIFT_FITNESS_TRACKER_API_KEY`         |
+| riot_api     | `PORT` (default 3000)   |                                                                |
+
+Binaries built from the code before PR 23 only read the `RIFT_FITNESS_TRACKER_*` names,
+so deploy a new build before renaming the variables in the unit files.
 
 These are set in the systemd unit (or its `EnvironmentFile`) on the server. Never
 commit them.
@@ -73,7 +76,8 @@ cd /etc/systemd/system
 sudo mv rift_fitness_tracker_backend_database_api.service rift_fit_backend_database_api.service
 sudo mv rift_fitness_tracker_backend_riot_api.service     rift_fit_backend_riot_api.service
 # In both files: change ExecStart / WorkingDirectory paths to rift_fit, and
-# optionally rename the env vars to RIFTFIT_DATABASE_URL / RIFTFIT_RIOT_API_KEY.
+# rename the env vars to RIFT_FIT_DATABASE_URL / RIFT_FIT_API_KEY
+# (only once the new builds are deployed; old builds only read the old names).
 sudo nano rift_fit_backend_database_api.service rift_fit_backend_riot_api.service
 
 # Optional: rename the database too, then update the database URL to match.

@@ -83,11 +83,11 @@ type Handler struct {
 // ==========================================
 
 func main() {
-	// RIFTFIT_DATABASE_URL is the new name. The old name still works so the
-	// running service keeps starting until its environment file is updated.
-	connStr := getenvAny("RIFTFIT_DATABASE_URL", "RIFT_FITNESS_TRACKER_DATABASE_URL")
+	// RIFT_FIT_DATABASE_URL is the name to use. The older names still work so
+	// the service keeps starting whichever one its unit file sets.
+	connStr := getenvAny("RIFT_FIT_DATABASE_URL", "RIFTFIT_DATABASE_URL", "RIFT_FITNESS_TRACKER_DATABASE_URL")
 	if connStr == "" {
-		log.Fatal("RIFTFIT_DATABASE_URL environment variable is missing")
+		log.Fatal("RIFT_FIT_DATABASE_URL environment variable is missing")
 	}
 
 	db, err := sql.Open("postgres", connStr)
