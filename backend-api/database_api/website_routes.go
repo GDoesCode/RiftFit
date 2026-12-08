@@ -7,12 +7,14 @@
 // https://<host>/api/web/... arrives here as /web/...; /api/web covers a direct
 // connection without the Funnel prefix.
 //
-// Every route is GET only and returns no secrets. CORS is allowed for
+// The routes in this file are GET only and return no secrets; sign-in and
+// owner-only writes are in auth_routes.go. CORS is allowed for
 // riftfit.win and the local Vite dev server.
 package main
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -33,8 +35,8 @@ func websiteCORS() gin.HandlerFunc {
 		if websiteOrigins[origin] || strings.HasSuffix(origin, ".riftfit.pages.dev") {
 			c.Header("Access-Control-Allow-Origin", origin)
 			c.Header("Vary", "Origin")
-			c.Header("Access-Control-Allow-Methods", "GET, OPTIONS")
-			c.Header("Access-Control-Allow-Headers", "Content-Type")
+			c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization")
 		}
 		if c.Request.Method == http.MethodOptions {
 			c.AbortWithStatus(http.StatusNoContent)
@@ -78,8 +80,19 @@ type webRank struct {
 }
 
 func RegisterWebsiteRoutes(r *gin.Engine, db *sql.DB) {
+	cfg := loadAuthConfig()
+	if !cfg.loginEnabled() {
+		log.Println("Website login is off: set RIFT_FIT_DISCORD_CLIENT_ID and RIFT_FIT_DISCORD_CLIENT_SECRET to turn it on.")
+	}
+	registerWebsiteRoutesWith(r, db, cfg)
+}
+
+func registerWebsiteRoutesWith(r *gin.Engine, db *sql.DB, cfg authConfig) {
+	initAuthDB(db)
 	for _, prefix := range []string{"/web", "/api/web"} {
-		registerWebsiteGroup(r.Group(prefix, websiteCORS()), db)
+		g := r.Group(prefix, websiteCORS())
+		registerWebsiteGroup(g, db)
+		registerAuthRoutes(g, db, cfg) // auth_routes.go
 	}
 }
 

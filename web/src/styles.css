@@ -63,6 +63,7 @@ main { flex: 1; width: 100%; max-width: 1040px; margin: 0 auto; padding: 1.5rem 
 /* Profile */
 .profile { display: flex; flex-direction: column; gap: 1.25rem; }
 .profile-head { display: flex; gap: 1rem; align-items: center; }
+.profile-head > div { flex: 1; }
 .profile-head h1 { font-size: 1.8rem; }
 .panel, .since { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.25rem; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
@@ -107,3 +108,19 @@ main { flex: 1; width: 100%; max-width: 1040px; margin: 0 auto; padding: 1.5rem 
   .search { flex-direction: column; }
   .topbar nav { gap: 0.8rem; font-size: 0.9rem; }
 }
+
+/* Accounts (issue #27) */
+.account { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--muted); }
+.account img { border-radius: 50%; }
+.topbar .link, .claim .link, .import .link, .claim-actions .link { background: none; border: 0; padding: 0; color: var(--teal); }
+.link:disabled { opacity: 0.6; cursor: default; }
+.claim { margin: 0.35rem 0 0; }
+.owner-badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 99px; background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--gold); font-weight: 600; }
+.claim-box { display: flex; gap: 1rem; align-items: flex-start; margin-top: 0.75rem; }
+.claim-box p { margin: 0 0 0.5rem; }
+.claim-actions { display: flex; gap: 1rem; align-items: center; }
+.claim-actions .check { padding: 0.5rem 1.4rem; border-radius: 10px; border: 0; background: var(--gold); color: #10141d; font-weight: 700; }
+.claim-actions .check:disabled { opacity: 0.6; }
+.chip.readonly { cursor: default; }
+.import { background: var(--panel-2); padding: 0.6rem 0.8rem; border-radius: 10px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
