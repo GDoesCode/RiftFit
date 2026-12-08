@@ -2,12 +2,14 @@ import { useState } from "react";
 import { searchSummoners } from "../api";
 import type { Summoner } from "../types";
 import ProfileIcon from "../components/ProfileIcon";
+import { forgetPlayer, loadRecent } from "../recent";
 
 export default function Home() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Summoner[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [recent, setRecent] = useState(loadRecent);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -47,12 +49,35 @@ export default function Home() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Riot ID, e.g. HideOnBush#KR1"
           aria-label="Riot ID"
+          list="recent-searches"
+          autoComplete="off"
           autoFocus
         />
+        <datalist id="recent-searches">
+          {recent.map((p) => (
+            <option key={p.puuid} value={p.name} />
+          ))}
+        </datalist>
         <button type="submit" disabled={loading}>
           {loading ? "Searching…" : "Find me"}
         </button>
       </form>
+      {recent.length > 0 && (
+        <div className="recent" aria-label="Recent searches">
+          <span className="muted small">Recent</span>
+          {recent.map((p) => (
+            <span key={p.puuid} className="recent-item">
+              <a href={`#/p/${encodeURIComponent(p.puuid)}`}>
+                <ProfileIcon id={p.icon} size={20} />
+                {p.name}
+              </a>
+              <button type="button" className="forget" aria-label={`Forget ${p.name}`} onClick={() => setRecent(forgetPlayer(p.puuid))}>
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       <p className="hint">
         Not using RiftFit yet? <a href="#/p/demo">Try the demo profile</a>.
       </p>

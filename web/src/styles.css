@@ -54,6 +54,12 @@ main { flex: 1; width: 100%; max-width: 1040px; margin: 0 auto; padding: 1.5rem 
 .search input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
 .search button, .more { padding: 0.85rem 1.4rem; border-radius: 10px; border: 0; background: var(--gold); color: #10141d; font-weight: 700; }
 .search button:disabled { opacity: 0.6; }
+.recent { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; align-items: center; max-width: 620px; margin: 0.9rem auto 0; }
+.recent-item { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
+.recent-item a { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0.3rem 0.2rem 0.25rem; color: var(--text); font-size: 0.85rem; }
+.recent-item a:hover { text-decoration: none; color: var(--gold); }
+.recent-item .forget { border: 0; background: none; color: var(--muted); padding: 0 0.55rem 0 0.15rem; font-size: 1rem; line-height: 1; cursor: pointer; }
+.recent-item .forget:hover { color: var(--bad); }
 .hint { color: var(--muted); font-size: 0.9rem; }
 .results { list-style: none; padding: 0; max-width: 520px; margin: 1.5rem auto; text-align: left; }
 .results a { display: flex; gap: 0.75rem; align-items: center; padding: 0.6rem 0.8rem; border-radius: 10px; color: var(--text); }
@@ -90,6 +96,8 @@ main { flex: 1; width: 100%; max-width: 1040px; margin: 0 auto; padding: 1.5rem 
 .match { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.75rem 0.9rem; border-radius: 10px; background: var(--panel-2); border: 1px solid transparent; transition: opacity 0.2s; }
 .match.done { opacity: 0.55; border-color: rgba(74, 222, 128, 0.3); }
 .match-info { display: flex; gap: 0.75rem; align-items: baseline; flex-wrap: wrap; }
+.queue { font-size: 0.75rem; color: var(--muted); border: 1px solid var(--line); padding: 0.05rem 0.45rem; border-radius: 4px; }
+.queue.ranked { color: var(--gold); border-color: rgba(200, 170, 110, 0.45); }
 .result { font-size: 0.75rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: 4px; }
 .result.win { background: rgba(10, 200, 185, 0.15); color: var(--teal); }
 .result.loss { background: rgba(224, 108, 117, 0.15); color: var(--bad); }
