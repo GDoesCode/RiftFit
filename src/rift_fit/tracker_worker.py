@@ -190,6 +190,7 @@ class LiveTrackerWorker:
         return punishments
     
     def process_participants(self, info):
+        your_part = None
         for p in info["participants"]:
             self.db.upsert_summoner(self.db.create_summoner_payload(p))
             match_id = info.get("platformId") + "_" + str(info.get("gameId"))
@@ -201,7 +202,9 @@ class LiveTrackerWorker:
                     self.db.store_rank(self.db.create_rank_payload(match_id, rank_after))
             if p.get("puuid") == self.puuid:
                 self.rank_before = rank_before
-                return p
+                your_part = p
+        # Return only after every participant is stored, not as soon as we find ourselves
+        return your_part
 
 #region Process Management Helpers
     def start_overlay_process(self):

@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import time
 import requests
@@ -17,6 +18,13 @@ def get_app_version() -> str:
         pass
 
     try:
+        # Same folder as main.py, matching how the other modules are imported
+        from _version import VERSION
+        return VERSION
+    except ImportError:
+        pass
+
+    try:
         tag = subprocess.check_output(["git", "describe", "--tags", "--always"], stderr=subprocess.DEVNULL).decode("utf-8").strip()
         return tag.lstrip("v")
     except Exception:
@@ -26,7 +34,15 @@ CURRENT_VERSION = get_app_version()
 REPO_OWNER = "GDoesCode"
 REPO_NAME = "RiftFit"
 APP_NAME = "RiftFit"
-EXE_NAME = os.path.basename(sys.executable) if getattr(sys, 'frozen', False) else "myapp.exe"
+EXE_PATH = sys.executable if getattr(sys, 'frozen', False) else os.path.abspath("myapp.exe")
+
+
+def parse_version(version: str) -> tuple:
+    """Turns "0.1.10" or "v0.1.6.1" into (0, 1, 10) / (0, 1, 6, 1) so versions compare as numbers."""
+    core = version.strip().lstrip("v").split("-")[0]
+    parts = tuple(int(n) for n in re.findall(r"\d+", core))
+    # Pad so (0, 1, 6) and (0, 1, 6, 0) compare equal
+    return parts + (0,) * (4 - len(parts))
 
 
 def check_for_updates():
@@ -44,7 +60,7 @@ def check_for_updates():
         
         latest_version = data["tag_name"].lstrip("v")
 
-        if latest_version > CURRENT_VERSION:
+        if parse_version(latest_version) > parse_version(CURRENT_VERSION):
             print(f"\n[!] Update available: v{latest_version} (Current: v{CURRENT_VERSION})")
             choice = input("Would you like to update now? (y/n): ").strip().lower()
             if choice == 'y':
@@ -65,10 +81,14 @@ def apply_update(release_data):
         return
 
     download_url = exe_asset["browser_download_url"]
-    new_exe_path = "update_temp.exe"
+    # Work next to the running exe, not in whatever folder it was launched from
+    exe_dir = os.path.dirname(EXE_PATH)
+    new_exe_path = os.path.join(exe_dir, "update_temp.exe")
+    updater_path = os.path.join(exe_dir, "updater.bat")
 
     print(f"Downloading {exe_asset['name']}...")
-    res = requests.get(download_url, stream=True)
+    res = requests.get(download_url, stream=True, timeout=30)
+    res.raise_for_status()
     with open(new_exe_path, "wb") as f:
         for chunk in res.iter_content(chunk_size=8192):
             f.write(chunk)
@@ -78,15 +98,15 @@ def apply_update(release_data):
     # Create a batch script to swap executables after this process exits
     batch_script = f"""@echo off
 timeout /t 2 /nobreak > NUL
-move /y "{new_exe_path}" "{EXE_NAME}"
-start "" "{EXE_NAME}"
+move /y "{new_exe_path}" "{EXE_PATH}"
+start "" "{EXE_PATH}"
 del "%~f0"
 """
-    with open("updater.bat", "w") as f:
+    with open(updater_path, "w") as f:
         f.write(batch_script)
 
     # Launch the updater script in the background and terminate current process
-    subprocess.Popen(["cmd.exe", "/c", "updater.bat"], creationflags=subprocess.CREATE_NEW_CONSOLE)
+    subprocess.Popen(["cmd.exe", "/c", updater_path], creationflags=subprocess.CREATE_NEW_CONSOLE)
     sys.exit(0)
 
 def authenticate_summoner(api_client):
@@ -147,6 +167,7 @@ def set_console_title():
 
 def main():
     set_console_title()
+    check_for_updates()
     api_client = RiotAPIClient()
     db_api = RiftFitDatabase()
 
