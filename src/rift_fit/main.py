@@ -6,12 +6,12 @@ import threading
 import subprocess
 from riot_api import RiotAPIClient
 from tracker_worker import LiveTrackerWorker
-from database import RiftFitnessTrackerDatabase
+from database import RiftFitDatabase
 from config import load_user_data, save_riot_id
 
 def get_app_version() -> str:
     try:
-        from rift_fitness_tracker._version import VERSION
+        from rift_fit._version import VERSION
         return VERSION
     except ImportError:
         pass
@@ -148,7 +148,7 @@ def set_console_title():
 def main():
     set_console_title()
     api_client = RiotAPIClient()
-    db_api = RiftFitnessTrackerDatabase()
+    db_api = RiftFitDatabase()
 
     try:
         authenticate_summoner(api_client)

@@ -48,7 +48,7 @@ After every game:
 - **Loss → Plank**: 1 minute plank if you lost
 - **Demotion → Run**: 1 penalty run if you dropped a rank
 
-Multipliers live in `src/rift_fitness_tracker/config.py`.
+Multipliers live in `src/rift_fit/config.py`.
 
 ### Example output
 
@@ -78,7 +78,7 @@ Requires Windows and Python 3.13.
 
 ```bash
 pip install -r requirements.txt
-python src/rift_fitness_tracker/main.py
+python src/rift_fit/main.py
 ```
 
 The update check is skipped when running from source.
@@ -86,7 +86,7 @@ The update check is skipped when running from source.
 ### Building the exe
 
 ```bash
-pyinstaller --noconfirm rift_fitness_tracker.spec
+pyinstaller --noconfirm rift_fit.spec
 ```
 
 This produces `dist/RiftFit.exe`. Pushing a tag like `v1.2.3` runs the release workflow, which builds the exe and publishes `RiftFit.exe` and `RiftFit-Windows.zip` to a GitHub release.

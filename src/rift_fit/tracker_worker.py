@@ -6,10 +6,10 @@ import threading
 import multiprocessing
 from config import DEATH_PUNISHMENT_MULTIPLIER, CS_PUNISHMENT_MULTIPLIER, LOSS_PUNISHMENT_MULTIPLIER, DEMOTION_PUNISHMENT_MULTIPLIER, Tier, Rank
 from riot_api import RiotAPIClient
-from database import RiftFitnessTrackerDatabase
+from database import RiftFitDatabase
 
 class LiveTrackerWorker:
-    def __init__(self, puuid, game_name, tag_line, api_client: RiotAPIClient, db: RiftFitnessTrackerDatabase):
+    def __init__(self, puuid, game_name, tag_line, api_client: RiotAPIClient, db: RiftFitDatabase):
         self.puuid = puuid
         self.game_name = game_name
         self.tag_line = tag_line
