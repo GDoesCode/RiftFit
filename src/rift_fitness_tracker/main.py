@@ -24,7 +24,7 @@ def get_app_version() -> str:
     
 CURRENT_VERSION = get_app_version()
 REPO_OWNER = "GDoesCode"
-REPO_NAME = "Rift-Fitness-Tracker"
+REPO_NAME = "RiftFit"
 APP_NAME = "RiftFit"
 EXE_NAME = os.path.basename(sys.executable) if getattr(sys, 'frozen', False) else "myapp.exe"
 
