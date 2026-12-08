@@ -1,0 +1,89 @@
+# RiftFit backend APIs
+
+Two small Go (gin) services that run on the homeserver behind Tailscale Funnel
+(`https://homeserver.tailc3477d.ts.net`):
+
+| Folder          | Binary / systemd service          | Port | Funnel path | What it does |
+|-----------------|-----------------------------------|------|-------------|--------------|
+| `database_api/` | `rift_fit_backend_database_api`   | 8000 | `/api`      | Postgres store for summoners, matches, participants, punishments, rank history; read-only `/web/...` routes for riftfit.win |
+| `riot_api/`     | `rift_fit_backend_riot_api`       | 3000 | `/api/riot` | Proxy that adds the Riot API key to requests for `*.riotgames.com`, so the key never ships in the app |
+
+Funnel strips its path prefix, so the app's `https://<host>/api/matches` reaches
+the database API as `/matches`, and the website's `/api/web/...` arrives as `/web/...`.
+
+## Environment
+
+| Service      | Variable               | Old name (still read)                |
+|--------------|------------------------|--------------------------------------|
+| database_api | `RIFTFIT_DATABASE_URL` | `RIFT_FITNESS_TRACKER_DATABASE_URL`  |
+| database_api | `PORT` (default 8000)  |                                      |
+| riot_api     | `RIFTFIT_RIOT_API_KEY` | `RIFT_FITNESS_TRACKER_API_KEY`       |
+| riot_api     | `PORT` (default 3000)  |                                      |
+
+These are set in the systemd unit (or its `EnvironmentFile`) on the server. Never
+commit them.
+
+## Deploying
+
+1. On the server, in `~/projects/rift_fit/backend/api`, start the watcher:
+   `./new_service_file_db.sh` and/or `./new_service_file_riot.sh` (copies in `server/`).
+2. On the PC, run `deploy_api.bat db`, `deploy_api.bat riot` or `deploy_api.bat` (both).
+
+The .bat cross-compiles each API for Linux into `build/`, copies it over with
+`scp`, waits, and prints `systemctl is-active` for each service. The watcher does
+the `chmod +x` and `systemctl restart`.
+
+Set up an SSH key (`ssh-keygen`, then add the `.pub` file to `~/.ssh/authorized_keys`
+on the server) so you aren't asked for a password twice.
+
+`new_service_file_db.sh --reset-db` drops every table except `rank_history`
+(after you type RESET). A normal run keeps the data.
+
+## Why the old publish_*.bat files looked like that
+
+Each old `publish_database_api.bat` / `publish_riot_api.bat` did three things:
+
+1. `set GOOS=linux` and `set GOARCH=amd64`: Go on Windows builds a Windows `.exe`
+   by default. These two variables make it cross-compile a Linux binary for the
+   server instead, so Go never had to be installed on the server.
+2. `go build -o <name> main.go`: built the binary under the exact name the
+   systemd service runs.
+3. `scp <binary> justg@homeserver:...`: copied it over Tailscale to the folder the
+   watcher script was watching, which then made it executable and restarted the
+   service. `pause` kept the window open to read errors.
+
+`deploy_api.bat` does the same for both services in one go, with the new names.
+
+## Moving the server from rift_fitness_tracker to rift_fit names
+
+The new .bat and watcher scripts use `~/projects/rift_fit/backend/api` and the
+`rift_fit_backend_*` service names. If the server still uses the old names, run
+this once over SSH (check your unit files first; these are the usual steps):
+
+```bash
+sudo systemctl stop rift_fitness_tracker_backend_database_api rift_fitness_tracker_backend_riot_api
+sudo systemctl disable rift_fitness_tracker_backend_database_api rift_fitness_tracker_backend_riot_api
+
+mv ~/projects/rift_fitness_tracker ~/projects/rift_fit
+cd ~/projects/rift_fit/backend/api
+mv rift_fitness_tracker_backend_database_api rift_fit_backend_database_api
+mv rift_fitness_tracker_backend_riot_api     rift_fit_backend_riot_api
+
+cd /etc/systemd/system
+sudo mv rift_fitness_tracker_backend_database_api.service rift_fit_backend_database_api.service
+sudo mv rift_fitness_tracker_backend_riot_api.service     rift_fit_backend_riot_api.service
+# In both files: change ExecStart / WorkingDirectory paths to rift_fit, and
+# optionally rename the env vars to RIFTFIT_DATABASE_URL / RIFTFIT_RIOT_API_KEY.
+sudo nano rift_fit_backend_database_api.service rift_fit_backend_riot_api.service
+
+# Optional: rename the database too, then update the database URL to match.
+# sudo -u postgres psql -c 'ALTER DATABASE rift_fitness_tracker RENAME TO rift_fit;'
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now rift_fit_backend_database_api rift_fit_backend_riot_api
+systemctl status rift_fit_backend_database_api rift_fit_backend_riot_api
+```
+
+The ports don't change, so the Tailscale Funnel config stays as it is. If the
+watcher uses `sudo systemctl restart` without a password, update the service names
+in that sudoers rule too.

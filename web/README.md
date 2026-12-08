@@ -14,7 +14,7 @@ Open http://localhost:5173 and search `demo` (or go to `#/p/demo`) to see the si
 
 ## Server endpoints
 
-The site reads from the database API at `VITE_API_BASE` (default `https://homeserver.tailc3477d.ts.net`, see `.env.example`). It needs these GET routes, which aren't in the API yet:
+The site reads from the database API at `VITE_API_BASE` (default `https://homeserver.tailc3477d.ts.net`, see `.env.example`). It uses these GET routes, from `backend-api/database_api/website_routes.go`:
 
 - `GET /api/web/summoners/search?name=`
 - `GET /api/web/summoners/:puuid`

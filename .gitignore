@@ -222,4 +222,5 @@ user_config.json
 _version.py
 update_exe.bat
 
-backend-api/
+# Go API builds (made by backend-api/deploy_api.bat)
+backend-api/build/

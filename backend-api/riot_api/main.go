@@ -1,25 +1,42 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
 
 func main() {
 	// Load environment variables
-	apiKey := os.Getenv("RIFT_FITNESS_TRACKER_API_KEY")
+	// RIFTFIT_RIOT_API_KEY is the new name. The old name still works so the
+	// running service keeps starting until its environment file is updated.
+	apiKey := os.Getenv("RIFTFIT_RIOT_API_KEY")
 	if apiKey == "" {
-		log.Fatal("RIFT_FITNESS_TRACKER_API_KEY environment variable is missing")
+		apiKey = os.Getenv("RIFT_FITNESS_TRACKER_API_KEY")
+	}
+	if apiKey == "" {
+		log.Fatal("RIFTFIT_RIOT_API_KEY environment variable is missing")
 	}
 
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "3000" // Default fallback
+	}
+
+	// Never follow redirects: the Riot key header would be sent to wherever
+	// the redirect points.
+	client := &http.Client{
+		Timeout: 15 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
 	}
 
 	r := gin.Default()
@@ -28,7 +45,7 @@ func main() {
 	r.GET("/", func(c *gin.Context) {
 		targetURL := c.Query("url")
 
-		if targetURL == "" || !strings.Contains(targetURL, "riotgames.com") {
+		if err := checkRiotURL(targetURL); err != nil {
 			c.JSON(http.StatusForbidden, gin.H{
 				"error": "Forbidden: Proxy only allowed for official Riot API domains.",
 			})
@@ -47,7 +64,6 @@ func main() {
 		req.Header.Set("Accept", "application/json")
 
 		// Execute the request
-		client := &http.Client{}
 		resp, err := client.Do(req)
 		if err != nil {
 			log.Printf("Proxy round-trip error: %v\n", err)
@@ -68,5 +84,24 @@ func main() {
 	})
 
 	log.Printf("Riot Proxy server running on port %s\n", port)
-	r.Run(":" + port)
+	log.Fatal(r.Run(":" + port))
+}
+
+// checkRiotURL only lets through https URLs whose host is riotgames.com or a
+// subdomain of it. The old check (strings.Contains) also accepted URLs like
+// https://example.com/?x=riotgames.com, which would have sent the Riot API key
+// to example.com.
+func checkRiotURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return err
+	}
+	host := strings.ToLower(u.Hostname())
+	if u.Scheme != "https" || u.User != nil || u.Port() != "" {
+		return errors.New("not a plain https URL")
+	}
+	if host != "riotgames.com" && !strings.HasSuffix(host, ".riotgames.com") {
+		return errors.New("not a Riot host")
+	}
+	return nil
 }
