@@ -5,7 +5,7 @@ Two small Go (gin) services that run on the homeserver behind Tailscale Funnel
 
 | Folder          | Binary / systemd service          | Port | Funnel path | What it does |
 |-----------------|-----------------------------------|------|-------------|--------------|
-| `database_api/` | `rift_fit_backend_database_api`   | 8000 | `/api`      | Postgres store for summoners, matches, participants, punishments, rank history; read-only `/web/...` routes for riftfit.win |
+| `database_api/` | `rift_fit_backend_database_api`   | 8000 | `/api`      | Postgres store for summoners, matches, participants, punishments, rank history; `/web/...` routes for riftfit.win (read-only profiles, Discord login, workout ticks) |
 | `riot_api/`     | `rift_fit_backend_riot_api`       | 3000 | `/api/riot` | Proxy that adds the Riot API key to requests for `*.riotgames.com`, so the key never ships in the app |
 
 Funnel strips its path prefix, so the app's `https://<host>/api/matches` reaches
@@ -19,6 +19,30 @@ the database API as `/matches`, and the website's `/api/web/...` arrives as `/we
 | database_api | `PORT` (default 8000)   |                                                                |
 | riot_api     | `RIFT_FIT_API_KEY`      | `RIFTFIT_RIOT_API_KEY`, `RIFT_FITNESS_TRACKER_API_KEY`         |
 | riot_api     | `PORT` (default 3000)   |                                                                |
+
+### Website login (optional)
+
+Without these, the site stays read-only for everyone and the login routes answer 503.
+
+| Service      | Variable                          | Default |
+|--------------|-----------------------------------|---------|
+| database_api | `RIFT_FIT_DISCORD_CLIENT_ID`      | (none, login off) |
+| database_api | `RIFT_FIT_DISCORD_CLIENT_SECRET`  | (none, login off) |
+| database_api | `RIFT_FIT_API_PUBLIC_URL`         | `https://homeserver.tailc3477d.ts.net/api` |
+| database_api | `RIFT_FIT_SITE_URL`               | `https://riftfit.win` |
+| database_api | `RIFT_FIT_RIOT_PROXY_URL`         | `http://127.0.0.1:3000/` (the riot_api service) |
+| database_api | `RIFT_FIT_RIOT_PLATFORM`          | `euw1` |
+
+To get the Discord values: create an application at
+https://discord.com/developers/applications, open **OAuth2**, add the redirect
+`https://homeserver.tailc3477d.ts.net/api/web/auth/discord/callback`, and copy the
+client ID and client secret. On start the API creates its new tables
+(`users`, `sessions`, `user_summoners`, `workout_ticks`, ...) with
+`CREATE TABLE IF NOT EXISTS`; existing tables aren't touched.
+
+`go test ./...` in `database_api/` runs the login flow against a real database if
+`RIFT_FIT_TEST_DATABASE_URL` points at a **throwaway** Postgres database (the test
+drops its tables first).
 
 Binaries built from the code before PR 23 only read the `RIFT_FITNESS_TRACKER_*` names,
 so deploy a new build before renaming the variables in the unit files.

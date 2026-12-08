@@ -14,8 +14,26 @@ export default function MatchList({ matches, ticks }: Props) {
     <section className="panel">
       <div className="panel-head">
         <h2>Punishments</h2>
-        <span className="muted small">Ticks are saved on this device for now.</span>
+        <span className="muted small">
+          {ticks.isDemo
+            ? "Demo: ticks are saved in this browser."
+            : ticks.canEdit
+              ? "Tick off workouts as you do them."
+              : "Read-only. Only this player can tick these off."}
+        </span>
       </div>
+      {ticks.error && <p className="error small">{ticks.error}</p>}
+      {ticks.pendingImport > 0 && (
+        <p className="import small">
+          This browser has {ticks.pendingImport} game{ticks.pendingImport === 1 ? "" : "s"} of ticks saved from before you signed in.{" "}
+          <button className="link" onClick={ticks.importLocal}>
+            Add them to your profile
+          </button>{" "}
+          <button className="link" onClick={ticks.dismissImport}>
+            Discard
+          </button>
+        </p>
+      )}
       <ul className="matches">
         {matches.slice(0, shown).map((m) => {
           const owed = EXERCISES.filter((ex) => m[ex.key] > 0);
@@ -42,10 +60,10 @@ export default function MatchList({ matches, ticks }: Props) {
                     label={chipText(ex.key, m[ex.key])}
                     color={ex.color}
                     done={ticks.isDone(m.match_id, ex.key)}
-                    onToggle={() => ticks.toggle(m.match_id, ex.key)}
+                    onToggle={ticks.canEdit ? () => ticks.toggle(m.match_id, ex.key) : undefined}
                   />
                 ))}
-                {owed.length > 1 && (
+                {owed.length > 1 && ticks.canEdit && (
                   <button className="link" onClick={() => ticks.setMatch(m.match_id, owed.map((ex) => ex.key), !allDone)}>
                     {allDone ? "Undo all" : "All done"}
                   </button>
@@ -77,7 +95,17 @@ function chipText(ex: Exercise, n: number) {
   }
 }
 
-function Chip({ label, color, done, onToggle }: { label: string; color: string; done: boolean; onToggle: () => void }) {
+function Chip({ label, color, done, onToggle }: { label: string; color: string; done: boolean; onToggle?: () => void }) {
+  if (!onToggle)
+    return (
+      <span className={done ? "chip done readonly" : "chip readonly"} style={{ "--c": color } as React.CSSProperties}>
+        <span className="box" aria-hidden>
+          {done ? "✓" : ""}
+        </span>
+        {label}
+        <span className="sr-only">{done ? " (done)" : " (not done yet)"}</span>
+      </span>
+    );
   return (
     <label className={done ? "chip done" : "chip"} style={{ "--c": color } as React.CSSProperties}>
       <input type="checkbox" checked={done} onChange={onToggle} />

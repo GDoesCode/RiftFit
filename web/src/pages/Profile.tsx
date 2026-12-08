@@ -7,13 +7,17 @@ import SinceYouStarted from "../components/SinceYouStarted";
 import WorkoutChart from "../components/WorkoutChart";
 import RankChart from "../components/RankChart";
 import MatchList from "../components/MatchList";
+import ClaimProfile from "../components/ClaimProfile";
+import { useAuth } from "../auth";
+import { DEMO_PUUID } from "../demo";
 
 type Data = { summoner: Summoner; matches: MatchPunishment[]; ranks: RankPoint[] };
 
 export default function Profile({ puuid }: { puuid: string }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const ticks = useTicks(puuid);
+  const { user } = useAuth();
+  const ticks = useTicks(puuid, !!user?.summoners.includes(puuid));
 
   useEffect(() => {
     let cancelled = false;
@@ -48,8 +52,9 @@ export default function Profile({ puuid }: { puuid: string }) {
           <p className="muted">
             {matches.length} games tracked
             {since && ` since ${since.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}`}
-            {summoner.puuid === "demo" && " · demo data"}
+            {summoner.puuid === DEMO_PUUID && " · demo data"}
           </p>
+          {puuid !== DEMO_PUUID && <ClaimProfile puuid={puuid} />}
         </div>
       </section>
 
