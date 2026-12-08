@@ -11,6 +11,7 @@ export const demoSummoner: Summoner = {
   summoner_level: 187,
 };
 
+const SUPPORTS = new Set(["Thresh", "Lux", "Leona"]);
 const CHAMPS = ["Garen", "Ahri", "Jinx", "Thresh", "Lee Sin", "Lux", "Darius", "Ezreal", "Leona", "Yasuo"];
 
 function rng(seed: number) {
@@ -42,19 +43,26 @@ function build() {
     const after = fromLadder(ladder);
     const demoted = !won && toLadder(after.tier, after.division, 0) < toLadder(before.tier, before.division, 0);
     const id = `NA1_${5000000000 + i}`;
+    const champion = CHAMPS[Math.floor(rand() * CHAMPS.length)];
+    const support = SUPPORTS.has(champion);
+    // Supports barely farm and are punished on vision score instead (target 2.5/min, 4 sit-ups per point short)
+    const visionPerMin = support ? 1.2 + progress * 1.1 + (csPerMin - 6.25) * 0.3 : 0.5 + progress * 0.3;
+    const farm = support ? csPerMin / 5 : csPerMin;
     matches.push({
       match_id: id,
       played_at: at.toISOString(),
       queue_id: 420,
       game_mode: "CLASSIC",
       duration_sec: duration,
-      champion: CHAMPS[Math.floor(rand() * CHAMPS.length)],
+      champion,
       kills: Math.round(rand() * 10 + progress * 3),
       deaths,
       assists: Math.round(rand() * 12),
-      cs: Math.round((csPerMin * duration) / 60),
+      cs: Math.round((farm * duration) / 60),
+      position: support ? "SUPPORT" : "MIDDLE",
+      vision_score: Math.round((visionPerMin * duration) / 60),
       pushups: deaths,
-      situps: Math.max(0, Math.round(10 - csPerMin)),
+      situps: support ? Math.round(Math.max(0, 2.5 - visionPerMin) * 4) : Math.max(0, Math.round(10 - csPerMin)),
       plank_minutes: won ? 0 : 1,
       runs: demoted ? 1 : 0,
     });

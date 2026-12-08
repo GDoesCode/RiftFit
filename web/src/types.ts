@@ -16,6 +16,10 @@ export type MatchPunishment = {
   deaths: number | null;
   assists: number | null;
   cs: number | null;
+  /** "SUPPORT", "MIDDLE", ... null for old rows. */
+  position: string | null;
+  /** Null for games stored before vision score was recorded. */
+  vision_score: number | null;
   pushups: number;
   situps: number;
   plank_minutes: number;
