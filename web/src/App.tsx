@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import Home from "./pages/Home";
 import Profile from "./pages/Profile";
 import Login from "./pages/Login";
-import { AuthProvider, signInUrl, useAuth } from "./auth";
+import SignIn from "./pages/SignIn";
+import Account from "./pages/Account";
+import { AuthProvider, signInHref, useAuth } from "./auth";
 
 // Hash routes keep the site fully static: #/ and #/p/<puuid>
 function useRoute() {
@@ -26,14 +28,14 @@ export default function App() {
   );
 }
 
-function Account({ route }: { route: string }) {
+function AccountLink({ route }: { route: string }) {
   const { user, ready, signOut } = useAuth();
   if (!ready) return null;
-  if (!user) return <a href={signInUrl(route.startsWith("/login") ? "/" : route)}>Sign in</a>;
+  if (!user) return <a href={signInHref(/^\/(login|signin|account)/.test(route) ? "/" : route)}>Sign in</a>;
   return (
     <span className="account">
       {user.avatar_url && <img src={user.avatar_url} alt="" width={22} height={22} />}
-      {user.summoners[0] ? <a href={`#/p/${encodeURIComponent(user.summoners[0])}`}>{user.display_name}</a> : user.display_name}
+      <a href="#/account">{user.display_name}</a>
       <button className="link" onClick={signOut}>
         Sign out
       </button>
@@ -45,6 +47,8 @@ function Shell() {
   const route = useRoute();
   const profile = route.match(/^\/p\/([^?]+)/);
   const login = route.match(/^\/login\??(.*)$/);
+  const signin = route.match(/^\/signin\??(.*)$/);
+  const account = route.match(/^\/account\??(.*)$/);
 
   return (
     <div className="app">
@@ -56,11 +60,21 @@ function Shell() {
         <nav>
           <a href="https://github.com/GDoesCode/RiftFit/releases/latest">Download</a>
           <a href="https://discord.gg/YH7PfEc5Ku">Discord</a>
-          <Account route={route} />
+          <AccountLink route={route} />
         </nav>
       </header>
       <main>
-        {login ? <Login query={login[1]} /> : profile ? <Profile puuid={decodeURIComponent(profile[1])} /> : <Home />}
+        {login ? (
+          <Login query={login[1]} />
+        ) : signin ? (
+          <SignIn query={signin[1]} />
+        ) : account ? (
+          <Account query={account[1]} />
+        ) : profile ? (
+          <Profile puuid={decodeURIComponent(profile[1])} />
+        ) : (
+          <Home />
+        )}
       </main>
       <footer className="footer">
         RiftFit isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone

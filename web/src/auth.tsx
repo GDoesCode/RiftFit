@@ -1,5 +1,6 @@
-// Website accounts (issue #27): sign in with Discord, then claim your Riot
-// account to tick off workouts. Visitors get a read-only view.
+// Website accounts (issue #27): sign in to a RiftFit account with Google or
+// Discord (you can link both), then claim your Riot account to tick off
+// workouts. Visitors get a read-only view.
 //
 // The session token lives in localStorage and goes out as a Bearer header,
 // because the API is on a different site from riftfit.win and browsers won't
@@ -11,7 +12,8 @@ import type { Exercise } from "./types";
 const API_BASE = (import.meta.env.VITE_API_BASE ?? "https://homeserver.tailc3477d.ts.net").replace(/\/$/, "");
 const TOKEN_KEY = "riftfit.session";
 
-export type User = { id: number; display_name: string; avatar_url: string; summoners: string[] };
+export type User = { id: number; display_name: string; avatar_url: string; summoners: string[]; providers: string[] };
+export type Provider = { name: string; label: string };
 
 export class AuthError extends Error {}
 
@@ -42,9 +44,27 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return resp.json() as Promise<T>;
 }
 
-export function signInUrl(returnPath: string) {
-  return `${API_BASE}/api/web/auth/discord/start?return=${encodeURIComponent(returnPath)}`;
+export function providerStartUrl(provider: string, returnPath: string, linkTicket?: string) {
+  let u = `${API_BASE}/api/web/auth/${encodeURIComponent(provider)}/start?return=${encodeURIComponent(returnPath)}`;
+  if (linkTicket) u += `&link=${encodeURIComponent(linkTicket)}`;
+  return u;
 }
+
+// The site's own sign-in page, which lists the providers that are set up.
+export function signInHref(returnPath: string) {
+  return `#/signin?return=${encodeURIComponent(returnPath)}`;
+}
+
+export const getProviders = () => call<Provider[]>("GET", "/auth/providers");
+
+// Adds another provider to the signed-in account (full-page redirect).
+export async function linkProvider(provider: string) {
+  const { ticket } = await call<{ ticket: string }>("POST", "/auth/link-ticket");
+  window.location.href = providerStartUrl(provider, "/account", ticket);
+}
+
+export const unlinkProvider = (provider: string) =>
+  call<User>("DELETE", `/auth/identities/${encodeURIComponent(provider)}`);
 
 export async function exchangeLoginCode(code: string): Promise<User> {
   const out = await call<{ token: string; user: User }>("POST", "/auth/exchange", { code });

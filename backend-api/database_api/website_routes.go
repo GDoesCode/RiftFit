@@ -82,7 +82,7 @@ type webRank struct {
 func RegisterWebsiteRoutes(r *gin.Engine, db *sql.DB) {
 	cfg := loadAuthConfig()
 	if !cfg.loginEnabled() {
-		log.Println("Website login is off: set RIFT_FIT_DISCORD_CLIENT_ID and RIFT_FIT_DISCORD_CLIENT_SECRET to turn it on.")
+		log.Println("Website login is off: set RIFT_FIT_GOOGLE_CLIENT_ID/SECRET and/or RIFT_FIT_DISCORD_CLIENT_ID/SECRET to turn it on.")
 	}
 	registerWebsiteRoutesWith(r, db, cfg)
 }

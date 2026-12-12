@@ -124,3 +124,14 @@ main { flex: 1; width: 100%; max-width: 1040px; margin: 0 auto; padding: 1.5rem 
 .chip.readonly { cursor: default; }
 .import { background: var(--panel-2); padding: 0.6rem 0.8rem; border-radius: 10px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.signin, .account-page .panel { max-width: 520px; margin: 2rem auto; }
+.signin h2, .account-page h2 { margin-bottom: 0.5rem; }
+.account-page h3 { margin-top: 1.5rem; }
+.provider-buttons { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1.25rem; }
+.provider { display: block; text-align: center; padding: 0.75rem 1rem; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font-weight: 600; margin: 0.4rem 0; width: 100%; }
+.provider:hover { text-decoration: none; border-color: var(--gold); }
+.provider.google { background: #fff; color: #1f1f1f; }
+.provider.discord { background: #5865f2; color: #fff; border-color: #5865f2; }
+ul.plain { list-style: none; padding: 0; margin: 0 0 0.75rem; }
+ul.plain li { padding: 0.25rem 0; }
+.account-page .link { background: none; border: 0; padding: 0; color: var(--teal); }

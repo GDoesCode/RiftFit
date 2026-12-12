@@ -27,7 +27,7 @@ func TestAuthFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	for _, tbl := range []string{"workout_ticks", "claim_challenges", "login_codes", "login_states", "sessions", "user_summoners", "users",
+	for _, tbl := range []string{"workout_ticks", "claim_challenges", "link_tickets", "login_codes", "login_states", "sessions", "user_summoners", "user_identities", "users",
 		"rank_history", "punishments", "live_games", "participants", "matches", "summoners"} {
 		if _, err := db.Exec("DROP TABLE IF EXISTS " + tbl + " CASCADE"); err != nil {
 			t.Fatal(err)
@@ -57,6 +57,21 @@ func TestAuthFlow(t *testing.T) {
 	}))
 	defer discord.Close()
 
+	// Fake Google: same idea, OpenID userinfo shape.
+	google := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/token":
+			_ = r.ParseForm()
+			json.NewEncoder(w).Encode(map[string]string{"access_token": "g-" + r.Form.Get("code")})
+		case "/userinfo":
+			sub := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer g-")
+			json.NewEncoder(w).Encode(map[string]any{"sub": sub, "name": "G user " + sub})
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer google.Close()
+
 	icon := 4000
 	riot := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.Contains(r.URL.Query().Get("url"), "/lol/summoner/v4/summoners/by-puuid/") {
@@ -70,10 +85,13 @@ func TestAuthFlow(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	cfg := authConfig{
-		DiscordClientID: "cid", DiscordClientSecret: "secret",
+		Providers: []*oauthProvider{
+			googleProvider("gid", "gsecret", google.URL+"/token", google.URL+"/userinfo"),
+			discordProvider("cid", "secret", discord.URL),
+		},
 		APIPublicURL: "https://api.example", SiteURL: "https://site.example",
 		RiotProxyURL: riot.URL + "/", RiotPlatform: "euw1",
-		DiscordAPI: discord.URL, HTTP: http.DefaultClient,
+		HTTP: http.DefaultClient,
 	}
 	registerWebsiteRoutesWith(r, db, cfg)
 
@@ -88,6 +106,33 @@ func TestAuthFlow(t *testing.T) {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
 		return w
+	}
+
+	// signIn runs a provider round trip and returns where the site is sent.
+	signIn := func(provider, extID, linkTicket string) string {
+		start := "/web/auth/" + provider + "/start?return=/p/p1"
+		if linkTicket != "" {
+			start += "&link=" + linkTicket
+		}
+		w := do("GET", start, "", "")
+		if len(w.Result().Cookies()) == 0 {
+			return w.Header().Get("Location") // refused before reaching the provider
+		}
+		loc, _ := url.Parse(w.Header().Get("Location"))
+		req := httptest.NewRequest("GET", "/web/auth/"+provider+"/callback?code="+extID+"&state="+loc.Query().Get("state"), nil)
+		req.AddCookie(w.Result().Cookies()[0])
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec.Header().Get("Location")
+	}
+	exchange := func(back string) string {
+		frag, _ := url.ParseQuery(strings.SplitN(back, "?", 2)[1])
+		w := do("POST", "/web/auth/exchange", "", `{"code":"`+frag.Get("code")+`"}`)
+		var out struct {
+			Token string `json:"token"`
+		}
+		json.Unmarshal(w.Body.Bytes(), &out)
+		return out.Token
 	}
 
 	login := func(discordID string) string {
@@ -140,6 +185,54 @@ func TestAuthFlow(t *testing.T) {
 
 	alice := login("111")
 	mallory := login("222")
+
+	// Providers list shows both, Google first.
+	if w := do("GET", "/web/auth/providers", "", ""); !strings.Contains(w.Body.String(), `[{"label":"Google","name":"google"},{"label":"Discord","name":"discord"}]`) {
+		t.Fatalf("providers: %s", w.Body)
+	}
+	// Alice links Google to her account; afterwards Google signs in to the same account.
+	w0 := do("POST", "/web/auth/link-ticket", alice, "")
+	var lt struct {
+		Ticket string `json:"ticket"`
+	}
+	json.Unmarshal(w0.Body.Bytes(), &lt)
+	if back := signIn("google", "g-alice", lt.Ticket); back != "https://site.example/#/account?linked=google" {
+		t.Fatalf("link google: %s", back)
+	}
+	if w := do("GET", "/web/me", alice, ""); !strings.Contains(w.Body.String(), `"providers":["discord","google"]`) {
+		t.Fatalf("me after link: %s", w.Body)
+	}
+	aliceG := exchange(signIn("google", "g-alice", ""))
+	var meD, meG webUser
+	json.Unmarshal(do("GET", "/web/me", alice, "").Body.Bytes(), &meD)
+	json.Unmarshal(do("GET", "/web/me", aliceG, "").Body.Bytes(), &meG)
+	if meD.ID != meG.ID {
+		t.Fatalf("google sign-in made a different account: %d vs %d", meD.ID, meG.ID)
+	}
+	// Mallory can't link Alice's Google account to hers.
+	w0 = do("POST", "/web/auth/link-ticket", mallory, "")
+	json.Unmarshal(w0.Body.Bytes(), &lt)
+	if back := signIn("google", "g-alice", lt.Ticket); !strings.Contains(back, "#/account?error=") {
+		t.Fatalf("mallory link: %s", back)
+	}
+	// A ticket works once.
+	if back := signIn("google", "g-other", lt.Ticket); !strings.Contains(back, "error=") {
+		t.Fatalf("reused ticket: %s", back)
+	}
+	// A brand-new Google user gets a new account.
+	newbie := exchange(signIn("google", "g-new", ""))
+	var meN webUser
+	json.Unmarshal(do("GET", "/web/me", newbie, "").Body.Bytes(), &meN)
+	if meN.ID == meD.ID || meN.DisplayName != "G user g-new" {
+		t.Fatalf("new google user: %+v", meN)
+	}
+	// Can't unlink your only provider; can unlink one of two.
+	if w := do("DELETE", "/web/auth/identities/google", newbie, ""); w.Code != 409 {
+		t.Fatalf("unlink only provider: %d", w.Code)
+	}
+	if w := do("DELETE", "/web/auth/identities/google", alice, ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"providers":["discord"]`) {
+		t.Fatalf("unlink google: %d %s", w.Code, w.Body)
+	}
 
 	if w := do("GET", "/web/me", alice, ""); w.Code != 200 || !strings.Contains(w.Body.String(), "user111") {
 		t.Fatalf("me: %d %s", w.Code, w.Body)

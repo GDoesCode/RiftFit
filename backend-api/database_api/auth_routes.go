@@ -1,21 +1,25 @@
 // auth_routes.go: website accounts (issue #27).
 //
 // Visitors can read every profile. To change anything (today: ticking off
-// workouts) you sign in with Discord and claim your Riot account by setting a
-// summoner icon we ask for, which proves you control that account.
+// workouts) you sign in to a RiftFit account with Google or Discord (one
+// account can have both linked), then claim your Riot account by setting a
+// summoner icon we ask for, which proves you control that account. Neither
+// Google nor Discord tells us which Riot account is yours.
 //
 // The site (riftfit.win) and this API (*.ts.net) are different sites, so
 // browsers won't send a cookie from one to the other. The site sends the
 // session as "Authorization: Bearer <token>" instead. Only the SHA-256 of a
 // token is stored.
 //
-// Settings (environment variables):
+// Settings (environment variables). Each provider is on only when both its
+// values are set; with neither, the login routes answer 503 and the site
+// stays read-only.
 //
-//	RIFT_FIT_DISCORD_CLIENT_ID / RIFT_FIT_DISCORD_CLIENT_SECRET  required for login;
-//	    without them the login routes answer 503 and everything else still works.
+//	RIFT_FIT_GOOGLE_CLIENT_ID / RIFT_FIT_GOOGLE_CLIENT_SECRET
+//	RIFT_FIT_DISCORD_CLIENT_ID / RIFT_FIT_DISCORD_CLIENT_SECRET
 //	RIFT_FIT_API_PUBLIC_URL  public base of this API as the browser sees it
-//	    (default https://homeserver.tailc3477d.ts.net/api). The Discord redirect
-//	    URL is <this>/web/auth/discord/callback.
+//	    (default https://homeserver.tailc3477d.ts.net/api). Each provider's
+//	    redirect URL is <this>/web/auth/<google|discord>/callback.
 //	RIFT_FIT_SITE_URL        where to send people after login (default https://riftfit.win)
 //	RIFT_FIT_RIOT_PROXY_URL  the riot_api service (default http://127.0.0.1:3000/)
 //	RIFT_FIT_RIOT_PLATFORM   Riot platform host prefix (default euw1)
@@ -45,6 +49,7 @@ const (
 	sessionTTL       = 30 * 24 * time.Hour
 	loginStateTTL    = 10 * time.Minute
 	loginCodeTTL     = 2 * time.Minute
+	linkTicketTTL    = 2 * time.Minute
 	claimTTL         = 10 * time.Minute
 	oauthStateCookie = "rf_oauth_state"
 )
@@ -58,14 +63,12 @@ const defaultIconCount = 29 // ids 0..28
 var returnPathRe = regexp.MustCompile(`^/[A-Za-z0-9/_\-.%~]*$`)
 
 type authConfig struct {
-	DiscordClientID     string
-	DiscordClientSecret string
-	APIPublicURL        string
-	SiteURL             string
-	RiotProxyURL        string
-	RiotPlatform        string
-	DiscordAPI          string // overridable in tests
-	HTTP                *http.Client
+	Providers    []*oauthProvider // in the order the site shows them
+	APIPublicURL string
+	SiteURL      string
+	RiotProxyURL string
+	RiotPlatform string
+	HTTP         *http.Client
 }
 
 func loadAuthConfig() authConfig {
@@ -76,23 +79,41 @@ func loadAuthConfig() authConfig {
 		return v
 	}
 	return authConfig{
-		DiscordClientID:     getenvAny("RIFT_FIT_DISCORD_CLIENT_ID"),
-		DiscordClientSecret: getenvAny("RIFT_FIT_DISCORD_CLIENT_SECRET"),
-		APIPublicURL:        strings.TrimRight(or(getenvAny("RIFT_FIT_API_PUBLIC_URL"), "https://homeserver.tailc3477d.ts.net/api"), "/"),
-		SiteURL:             strings.TrimRight(or(getenvAny("RIFT_FIT_SITE_URL"), "https://riftfit.win"), "/"),
-		RiotProxyURL:        or(getenvAny("RIFT_FIT_RIOT_PROXY_URL"), "http://127.0.0.1:3000/"),
-		RiotPlatform:        or(getenvAny("RIFT_FIT_RIOT_PLATFORM"), "euw1"),
-		DiscordAPI:          "https://discord.com/api",
-		HTTP:                &http.Client{Timeout: 15 * time.Second},
+		Providers: []*oauthProvider{
+			googleProvider(getenvAny("RIFT_FIT_GOOGLE_CLIENT_ID"), getenvAny("RIFT_FIT_GOOGLE_CLIENT_SECRET"),
+				"https://oauth2.googleapis.com/token", "https://openidconnect.googleapis.com/v1/userinfo"),
+			discordProvider(getenvAny("RIFT_FIT_DISCORD_CLIENT_ID"), getenvAny("RIFT_FIT_DISCORD_CLIENT_SECRET"),
+				"https://discord.com/api"),
+		},
+		APIPublicURL: strings.TrimRight(or(getenvAny("RIFT_FIT_API_PUBLIC_URL"), "https://homeserver.tailc3477d.ts.net/api"), "/"),
+		SiteURL:      strings.TrimRight(or(getenvAny("RIFT_FIT_SITE_URL"), "https://riftfit.win"), "/"),
+		RiotProxyURL: or(getenvAny("RIFT_FIT_RIOT_PROXY_URL"), "http://127.0.0.1:3000/"),
+		RiotPlatform: or(getenvAny("RIFT_FIT_RIOT_PLATFORM"), "euw1"),
+		HTTP:         &http.Client{Timeout: 15 * time.Second},
 	}
 }
 
-func (a authConfig) loginEnabled() bool {
-	return a.DiscordClientID != "" && a.DiscordClientSecret != ""
+// provider returns the named provider if it's set up.
+func (a authConfig) provider(name string) *oauthProvider {
+	for _, p := range a.Providers {
+		if p.Name == name && p.enabled() {
+			return p
+		}
+	}
+	return nil
 }
 
-func (a authConfig) redirectURI() string {
-	return a.APIPublicURL + "/web/auth/discord/callback"
+func (a authConfig) loginEnabled() bool {
+	for _, p := range a.Providers {
+		if p.enabled() {
+			return true
+		}
+	}
+	return false
+}
+
+func (a authConfig) redirectURI(p *oauthProvider) string {
+	return a.APIPublicURL + "/web/auth/" + p.Name + "/callback"
 }
 
 // initAuthDB only creates tables that don't exist yet. It never changes or
@@ -101,10 +122,19 @@ func initAuthDB(db *sql.DB) {
 	schemas := []string{
 		`CREATE TABLE IF NOT EXISTS users(
 			id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-			discord_id TEXT NOT NULL UNIQUE,
 			display_name TEXT,
 			avatar TEXT,
 			created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+		);`,
+		// One row per outside account. A user has at most one per provider.
+		`CREATE TABLE IF NOT EXISTS user_identities(
+			provider TEXT NOT NULL,
+			provider_user_id TEXT NOT NULL,
+			user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			display_name TEXT,
+			linked_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+			PRIMARY KEY (provider, provider_user_id),
+			UNIQUE (user_id, provider)
 		);`,
 		`CREATE TABLE IF NOT EXISTS user_summoners(
 			summoner_id BIGINT PRIMARY KEY REFERENCES summoners(id),
@@ -117,13 +147,21 @@ func initAuthDB(db *sql.DB) {
 			created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 			expires_at TIMESTAMPTZ NOT NULL
 		);`,
+		// link_user_id is set when a signed-in user is adding another provider.
 		`CREATE TABLE IF NOT EXISTS login_states(
 			state TEXT PRIMARY KEY,
+			provider TEXT NOT NULL,
 			return_path TEXT NOT NULL,
+			link_user_id BIGINT REFERENCES users(id) ON DELETE CASCADE,
 			expires_at TIMESTAMPTZ NOT NULL
 		);`,
 		`CREATE TABLE IF NOT EXISTS login_codes(
 			code_hash TEXT PRIMARY KEY,
+			user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			expires_at TIMESTAMPTZ NOT NULL
+		);`,
+		`CREATE TABLE IF NOT EXISTS link_tickets(
+			ticket_hash TEXT PRIMARY KEY,
 			user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			expires_at TIMESTAMPTZ NOT NULL
 		);`,
@@ -154,6 +192,7 @@ type webUser struct {
 	DisplayName string   `json:"display_name"`
 	Avatar      string   `json:"avatar_url"`
 	Summoners   []string `json:"summoners"` // PUUIDs this user has claimed
+	Providers   []string `json:"providers"` // linked sign-in providers
 }
 
 type tickChange struct {
@@ -168,22 +207,62 @@ type webTick struct {
 }
 
 func registerAuthRoutes(g *gin.RouterGroup, db *sql.DB, cfg authConfig) {
-	// ---------- Discord login ----------
+	// ---------- Signing in ----------
 
-	// GET /auth/discord/start?return=/p/<puuid>
+	// GET /auth/providers -> [{"name":"google","label":"Google"}, ...] (only those set up)
+	g.GET("/auth/providers", func(c *gin.Context) {
+		out := []gin.H{}
+		for _, p := range cfg.Providers {
+			if p.enabled() {
+				out = append(out, gin.H{"name": p.Name, "label": p.Label})
+			}
+		}
+		c.JSON(http.StatusOK, out)
+	})
+
+	// POST /auth/link-ticket -> {"ticket": ".."}
+	// Starting a sign-in is a page navigation, which can't carry the Bearer
+	// header, so a signed-in user first gets a short-lived ticket to pass to
+	// /auth/<provider>/start?link=<ticket>.
+	g.POST("/auth/link-ticket", func(c *gin.Context) {
+		userID, err := sessionUser(c, db)
+		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Please sign in."})
+			return
+		}
+		t := randomToken()
+		if _, err := db.ExecContext(c, `INSERT INTO link_tickets(ticket_hash, user_id, expires_at) VALUES($1, $2, $3)`,
+			hashToken(t), userID, time.Now().Add(linkTicketTTL)); err != nil {
+			webError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"ticket": t})
+	})
+
+	// GET /auth/:provider/start?return=/p/<puuid>[&link=<ticket>]
 	// A full-page navigation from the site, not a fetch.
-	g.GET("/auth/discord/start", func(c *gin.Context) {
-		if !cfg.loginEnabled() {
-			c.String(http.StatusServiceUnavailable, "Login isn't set up on this server yet.")
+	g.GET("/auth/:provider/start", func(c *gin.Context) {
+		p := cfg.provider(c.Param("provider"))
+		if p == nil {
+			c.String(http.StatusServiceUnavailable, "That sign-in option isn't set up on this server yet.")
 			return
 		}
 		ret := c.Query("return")
 		if !returnPathRe.MatchString(ret) || strings.HasPrefix(ret, "//") {
 			ret = "/"
 		}
+		var linkUser sql.NullInt64
+		if t := c.Query("link"); t != "" {
+			err := db.QueryRowContext(c, `DELETE FROM link_tickets WHERE ticket_hash = $1 AND expires_at > now() RETURNING user_id`,
+				hashToken(t)).Scan(&linkUser)
+			if err != nil {
+				c.Redirect(http.StatusFound, cfg.SiteURL+"/#/account?error="+url.QueryEscape("That link request expired. Please try again."))
+				return
+			}
+		}
 		state := randomToken()
-		if _, err := db.ExecContext(c, `INSERT INTO login_states(state, return_path, expires_at) VALUES($1, $2, $3)`,
-			state, ret, time.Now().Add(loginStateTTL)); err != nil {
+		if _, err := db.ExecContext(c, `INSERT INTO login_states(state, provider, return_path, link_user_id, expires_at) VALUES($1, $2, $3, $4, $5)`,
+			state, p.Name, ret, linkUser, time.Now().Add(loginStateTTL)); err != nil {
 			webError(c, err)
 			return
 		}
@@ -193,56 +272,104 @@ func registerAuthRoutes(g *gin.RouterGroup, db *sql.DB, cfg authConfig) {
 			Name: oauthStateCookie, Value: state, Path: "/", MaxAge: int(loginStateTTL.Seconds()),
 			HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
 		})
-		q := url.Values{
-			"client_id":     {cfg.DiscordClientID},
-			"redirect_uri":  {cfg.redirectURI()},
-			"response_type": {"code"},
-			"scope":         {"identify"},
-			"state":         {state},
-		}
-		c.Redirect(http.StatusFound, "https://discord.com/oauth2/authorize?"+q.Encode())
+		c.Redirect(http.StatusFound, p.authorizeURL(cfg.redirectURI(p), state))
 	})
 
-	// GET /auth/discord/callback?code=..&state=..
-	g.GET("/auth/discord/callback", func(c *gin.Context) {
-		fail := func(msg string) {
-			c.Redirect(http.StatusFound, cfg.SiteURL+"/#/login?error="+url.QueryEscape(msg))
+	// GET /auth/:provider/callback?code=..&state=..
+	g.GET("/auth/:provider/callback", func(c *gin.Context) {
+		fail := func(page, msg string) {
+			c.Redirect(http.StatusFound, cfg.SiteURL+"/#/"+page+"?error="+url.QueryEscape(msg))
 		}
-		if !cfg.loginEnabled() {
-			fail("Login isn't set up on this server yet.")
+		p := cfg.provider(c.Param("provider"))
+		if p == nil {
+			fail("login", "That sign-in option isn't set up on this server yet.")
 			return
 		}
 		state := c.Query("state")
 		cookie, _ := c.Cookie(oauthStateCookie)
 		http.SetCookie(c.Writer, &http.Cookie{Name: oauthStateCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: true})
 		if state == "" || cookie != state {
-			fail("That sign-in link expired. Please try again.")
+			fail("login", "That sign-in link expired. Please try again.")
 			return
 		}
 		var ret string
-		err := db.QueryRowContext(c, `DELETE FROM login_states WHERE state = $1 AND expires_at > now() RETURNING return_path`, state).Scan(&ret)
+		var linkUser sql.NullInt64
+		err := db.QueryRowContext(c, `DELETE FROM login_states WHERE state = $1 AND provider = $2 AND expires_at > now()
+			RETURNING return_path, link_user_id`, state, p.Name).Scan(&ret, &linkUser)
 		if err != nil {
-			fail("That sign-in link expired. Please try again.")
+			fail("login", "That sign-in link expired. Please try again.")
 			return
+		}
+		page := "login"
+		if linkUser.Valid {
+			page = "account"
 		}
 		if c.Query("code") == "" {
-			fail("Discord sign-in was cancelled.")
+			fail(page, p.Label+" sign-in was cancelled.")
 			return
 		}
-		du, err := cfg.discordUser(c.Query("code"))
+		id, err := p.identify(cfg.HTTP, cfg.redirectURI(p), c.Query("code"))
 		if err != nil {
-			log.Printf("discord login: %v", err)
-			fail("Discord sign-in didn't work. Please try again.")
+			log.Printf("%s login: %v", p.Name, err)
+			fail(page, p.Label+" sign-in didn't work. Please try again.")
 			return
 		}
-		var userID int64
-		err = db.QueryRowContext(c, `
-			INSERT INTO users(discord_id, display_name, avatar) VALUES($1, $2, $3)
-			ON CONFLICT (discord_id) DO UPDATE SET display_name = EXCLUDED.display_name, avatar = EXCLUDED.avatar
-			RETURNING id`, du.ID, du.name(), du.avatarURL()).Scan(&userID)
-		if err != nil {
+
+		// Who already owns this outside account, if anyone?
+		var owner int64
+		err = db.QueryRowContext(c, `SELECT user_id FROM user_identities WHERE provider = $1 AND provider_user_id = $2`,
+			p.Name, id.ID).Scan(&owner)
+		known := err == nil
+		if err != nil && err != sql.ErrNoRows {
 			webError(c, err)
 			return
+		}
+
+		if linkUser.Valid {
+			// Adding a provider to a signed-in account.
+			switch {
+			case known && owner == linkUser.Int64:
+				// already linked: nothing to do
+			case known:
+				fail("account", "That "+p.Label+" account already signs in to a different RiftFit account.")
+				return
+			default:
+				if _, err := db.ExecContext(c, `INSERT INTO user_identities(provider, provider_user_id, user_id, display_name) VALUES($1, $2, $3, $4)`,
+					p.Name, id.ID, linkUser.Int64, id.Name); err != nil {
+					// UNIQUE(user_id, provider): this account already has one.
+					fail("account", "Your RiftFit account already has a "+p.Label+" account linked.")
+					return
+				}
+			}
+			c.Redirect(http.StatusFound, cfg.SiteURL+"/#/account?linked="+p.Name)
+			return
+		}
+
+		userID := owner
+		if known {
+			_, _ = db.ExecContext(c, `UPDATE user_identities SET display_name = $1 WHERE provider = $2 AND provider_user_id = $3`, id.Name, p.Name, id.ID)
+		} else {
+			// First sign-in with this outside account: make a RiftFit account.
+			tx, err := db.BeginTx(c, nil)
+			if err != nil {
+				webError(c, err)
+				return
+			}
+			defer tx.Rollback()
+			if err := tx.QueryRowContext(c, `INSERT INTO users(display_name, avatar) VALUES($1, $2) RETURNING id`,
+				id.Name, id.Avatar).Scan(&userID); err != nil {
+				webError(c, err)
+				return
+			}
+			if _, err := tx.ExecContext(c, `INSERT INTO user_identities(provider, provider_user_id, user_id, display_name) VALUES($1, $2, $3, $4)`,
+				p.Name, id.ID, userID, id.Name); err != nil {
+				webError(c, err)
+				return
+			}
+			if err := tx.Commit(); err != nil {
+				webError(c, err)
+				return
+			}
 		}
 		// Hand the site a short-lived one-time code rather than the session
 		// itself, so the long-lived token never sits in a URL or history.
@@ -253,6 +380,33 @@ func registerAuthRoutes(g *gin.RouterGroup, db *sql.DB, cfg authConfig) {
 			return
 		}
 		c.Redirect(http.StatusFound, cfg.SiteURL+"/#/login?code="+code+"&return="+url.QueryEscape(ret))
+	})
+
+	// DELETE /auth/identities/:provider — unlink a provider, as long as
+	// another one is still linked so you can still sign in.
+	g.DELETE("/auth/identities/:provider", func(c *gin.Context) {
+		userID, err := sessionUser(c, db)
+		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Please sign in."})
+			return
+		}
+		res, err := db.ExecContext(c, `
+			DELETE FROM user_identities WHERE user_id = $1 AND provider = $2
+			AND (SELECT count(*) FROM user_identities WHERE user_id = $1) > 1`, userID, c.Param("provider"))
+		if err != nil {
+			webError(c, err)
+			return
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			c.JSON(http.StatusConflict, gin.H{"error": "You need at least one way to sign in."})
+			return
+		}
+		u, err := loadUser(c, db, userID)
+		if err != nil {
+			webError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, u)
 	})
 
 	// POST /auth/exchange {"code": ".."} -> {"token": "..", "user": {..}}
@@ -281,6 +435,7 @@ func registerAuthRoutes(g *gin.RouterGroup, db *sql.DB, cfg authConfig) {
 		_, _ = db.ExecContext(c, `DELETE FROM sessions WHERE expires_at < now()`)
 		_, _ = db.ExecContext(c, `DELETE FROM login_states WHERE expires_at < now()`)
 		_, _ = db.ExecContext(c, `DELETE FROM login_codes WHERE expires_at < now()`)
+		_, _ = db.ExecContext(c, `DELETE FROM link_tickets WHERE expires_at < now()`)
 		_, _ = db.ExecContext(c, `DELETE FROM claim_challenges WHERE expires_at < now()`)
 		u, err := loadUser(c, db, userID)
 		if err != nil {
@@ -582,7 +737,7 @@ func summonerIDFor(c *gin.Context, db *sql.DB, puuid string) (int64, error) {
 }
 
 func loadUser(c *gin.Context, db *sql.DB, userID int64) (webUser, error) {
-	u := webUser{ID: userID, Summoners: []string{}}
+	u := webUser{ID: userID, Summoners: []string{}, Providers: []string{}}
 	var name, avatar sql.NullString
 	if err := db.QueryRowContext(c, `SELECT display_name, avatar FROM users WHERE id = $1`, userID).Scan(&name, &avatar); err != nil {
 		return u, err
@@ -602,72 +757,22 @@ func loadUser(c *gin.Context, db *sql.DB, userID int64) (webUser, error) {
 		}
 		u.Summoners = append(u.Summoners, p)
 	}
-	return u, rows.Err()
-}
-
-type discordUser struct {
-	ID         string  `json:"id"`
-	Username   string  `json:"username"`
-	GlobalName *string `json:"global_name"`
-	Avatar     *string `json:"avatar"`
-}
-
-func (d discordUser) name() string {
-	if d.GlobalName != nil && *d.GlobalName != "" {
-		return *d.GlobalName
+	if err := rows.Err(); err != nil {
+		return u, err
 	}
-	return d.Username
-}
-
-func (d discordUser) avatarURL() string {
-	if d.Avatar == nil || *d.Avatar == "" {
-		return ""
-	}
-	return fmt.Sprintf("https://cdn.discordapp.com/avatars/%s/%s.png?size=64", d.ID, *d.Avatar)
-}
-
-// discordUser trades the login code for an access token and reads who signed in.
-func (a authConfig) discordUser(code string) (discordUser, error) {
-	var du discordUser
-	form := url.Values{
-		"grant_type":    {"authorization_code"},
-		"code":          {code},
-		"redirect_uri":  {a.redirectURI()},
-		"client_id":     {a.DiscordClientID},
-		"client_secret": {a.DiscordClientSecret},
-	}
-	resp, err := a.HTTP.PostForm(a.DiscordAPI+"/oauth2/token", form)
+	prows, err := db.QueryContext(c, `SELECT provider FROM user_identities WHERE user_id = $1 ORDER BY linked_at`, userID)
 	if err != nil {
-		return du, err
+		return u, err
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return du, fmt.Errorf("token exchange: %d %s", resp.StatusCode, b)
+	defer prows.Close()
+	for prows.Next() {
+		var p string
+		if err := prows.Scan(&p); err != nil {
+			return u, err
+		}
+		u.Providers = append(u.Providers, p)
 	}
-	var tok struct {
-		AccessToken string `json:"access_token"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&tok); err != nil {
-		return du, err
-	}
-	req, _ := http.NewRequest("GET", a.DiscordAPI+"/users/@me", nil)
-	req.Header.Set("Authorization", "Bearer "+tok.AccessToken)
-	resp2, err := a.HTTP.Do(req)
-	if err != nil {
-		return du, err
-	}
-	defer resp2.Body.Close()
-	if resp2.StatusCode != http.StatusOK {
-		return du, fmt.Errorf("users/@me: %d", resp2.StatusCode)
-	}
-	if err := json.NewDecoder(resp2.Body).Decode(&du); err != nil {
-		return du, err
-	}
-	if du.ID == "" {
-		return du, errors.New("discord returned no user id")
-	}
-	return du, nil
+	return u, prows.Err()
 }
 
 // currentIcon asks Riot (through the riot_api proxy, which holds the key) for

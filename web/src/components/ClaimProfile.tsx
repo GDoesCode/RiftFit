@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { releaseClaim, signInUrl, startClaim, useAuth, verifyClaim } from "../auth";
+import { releaseClaim, signInHref, startClaim, useAuth, verifyClaim } from "../auth";
 import ProfileIcon from "./ProfileIcon";
 
 // Shows who can edit this profile and lets the right person claim it.
@@ -40,7 +40,7 @@ export default function ClaimProfile({ puuid }: { puuid: string }) {
     return (
       <p className="muted small claim">
         This is a read-only view. Is this you?{" "}
-        <a href={signInUrl(`/p/${encodeURIComponent(puuid)}`)}>Sign in with Discord</a> to tick off your workouts.
+        <a href={signInHref(`/p/${encodeURIComponent(puuid)}`)}>Sign in</a> to tick off your workouts.
       </p>
     );
 
