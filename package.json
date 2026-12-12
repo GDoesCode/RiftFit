@@ -1,0 +1,8 @@
+{
+  "name": "riftfit-root",
+  "private": true,
+  "description": "Lets Cloudflare build the website from the repo's top folder. The site itself lives in web/.",
+  "scripts": {
+    "build": "npm --prefix web ci && npm --prefix web run build"
+  }
+}
