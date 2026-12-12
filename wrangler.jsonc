@@ -1,0 +1,11 @@
+// Cloudflare Worker config used when a build runs from the repo's top folder
+// (PR preview builds do). Production builds from web/ use web/wrangler.jsonc.
+{
+  "name": "riftfit",
+  "compatibility_date": "2026-12-01",
+  // Needed by `wrangler preview`, which Cloudflare runs for PR builds.
+  "previews": {},
+  "assets": {
+    "directory": "./web/dist"
+  }
+}
