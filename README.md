@@ -66,7 +66,7 @@ Multipliers live in `src/rift_fit/config.py`.
 
 ## How it works
 
-- **Live data**: the League Live Client Data API and the League client (LCU) on your own PC.
+- **Live data**: the League Live Client Data API and the League client (LCU) on your own PC. 
 - **Riot API and database**: the app doesn't hold a Riot API key or connect to the database directly. Both go through a home server exposed with Tailscale Funnel (`PROXY_BASE_URL` in `config.py`), which proxies Riot API calls (`/api/riot`) and stores data in PostgreSQL (`/api`).
 - **Region**: EUW (`PLATFORM_URL` / `REGION_URL` in `config.py`).
 

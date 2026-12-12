@@ -4,7 +4,12 @@ import { demoPunishments, demoRanks, demoSummoner, DEMO_PUUID } from "./demo";
 const API_BASE = (import.meta.env.VITE_API_BASE ?? "https://homeserver.tailc3477d.ts.net").replace(/\/$/, "");
 
 async function get<T>(path: string): Promise<T> {
-  const resp = await fetch(`${API_BASE}/api/web${path}`);
+  let resp: Response;
+  try {
+    resp = await fetch(`${API_BASE}/api/web${path}`);
+  } catch {
+    throw new Error("Couldn't reach the RiftFit server. Please try again in a moment.");
+  }
   if (resp.status === 404) throw new NotFoundError();
   if (!resp.ok) throw new Error(`The RiftFit server answered ${resp.status}.`);
   return resp.json() as Promise<T>;
