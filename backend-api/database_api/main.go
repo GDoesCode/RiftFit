@@ -34,6 +34,7 @@ type ParticipantPayload struct {
 	Position           string  `json:"individual_position"`
 	GoldEarned         int     `json:"gold_earned"`
 	TotalMinionsKilled int     `json:"total_minions_killed"`
+	VisionScore        int     `json:"vision_score"`
 }
 
 type MatchPayload struct {
@@ -174,8 +175,11 @@ func initDB(db *sql.DB) {
 			position TEXT,
 			gold_earned INTEGER,
 			total_minions_killed INTEGER,
+			vision_score INTEGER,
 			UNIQUE(match_id, summoner_id)
 		);`,
+		// Added for support punishments; CREATE TABLE IF NOT EXISTS won't add it to an existing table
+		`ALTER TABLE participants ADD COLUMN IF NOT EXISTS vision_score INTEGER;`,
 		`CREATE TABLE IF NOT EXISTS live_games(
 			id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 			summoner_id BIGINT NOT NULL REFERENCES summoners(id),
@@ -358,14 +362,14 @@ func (h *Handler) StoreParticipant(c *gin.Context) {
 	}
 
 	query := `
-		INSERT INTO participants(match_id, summoner_id, champion, kills, deaths, assists, kda, team, position, gold_earned, total_minions_killed)
+		INSERT INTO participants(match_id, summoner_id, champion, kills, deaths, assists, kda, team, position, gold_earned, total_minions_killed, vision_score)
 		VALUES (
 			(SELECT id FROM matches WHERE riot_match_id = $1), 
 			(SELECT id FROM summoners WHERE puuid = $2), 
-			$3, $4, $5, $6, $7, $8, $9, $10, $11
+			$3, $4, $5, $6, $7, $8, $9, $10, $11, $12
 		)`
 
-	_, err := h.DB.Exec(query, p.MatchId, p.Puuid, p.Champion, p.Kills, p.Deaths, p.Assists, p.Kda, p.Team, p.Position, p.GoldEarned, p.TotalMinionsKilled)
+	_, err := h.DB.Exec(query, p.MatchId, p.Puuid, p.Champion, p.Kills, p.Deaths, p.Assists, p.Kda, p.Team, p.Position, p.GoldEarned, p.TotalMinionsKilled, p.VisionScore)
 	if err != nil {
 		log.Printf("Database error: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
