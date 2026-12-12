@@ -7,8 +7,9 @@
 // https://<host>/api/web/... arrives here as /web/...; /api/web covers a direct
 // connection without the Funnel prefix.
 //
-// Every route is GET only and returns no secrets. CORS is allowed for
-// riftfit.win, the riftfit Cloudflare Worker URL (and its PR preview URLs,
+// The routes in this file are GET only and return no secrets; sign-in and
+// owner-only writes are in auth_routes.go. CORS is allowed for riftfit.win, the
+// riftfit Cloudflare Worker URL (and its PR preview URLs,
 // https://<version>-riftfit.gdoescode.workers.dev) and the local Vite dev server.
 //
 // Devices on G's tailnet resolve the Funnel host name to a 100.x tailnet
@@ -20,6 +21,7 @@ package main
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -42,8 +44,8 @@ func websiteCORS() gin.HandlerFunc {
 			(strings.HasPrefix(origin, "https://") && strings.HasSuffix(origin, "-riftfit.gdoescode.workers.dev")) {
 			c.Header("Access-Control-Allow-Origin", origin)
 			c.Header("Vary", "Origin")
-			c.Header("Access-Control-Allow-Methods", "GET, OPTIONS")
-			c.Header("Access-Control-Allow-Headers", "Content-Type")
+			c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization")
 			if c.GetHeader("Access-Control-Request-Private-Network") == "true" {
 				c.Header("Access-Control-Allow-Private-Network", "true")
 			}
@@ -92,8 +94,19 @@ type webRank struct {
 }
 
 func RegisterWebsiteRoutes(r *gin.Engine, db *sql.DB) {
+	cfg := loadAuthConfig()
+	if !cfg.loginEnabled() {
+		log.Println("Website login is off: set RIFT_FIT_GOOGLE_CLIENT_ID/SECRET and/or RIFT_FIT_DISCORD_CLIENT_ID/SECRET to turn it on.")
+	}
+	registerWebsiteRoutesWith(r, db, cfg)
+}
+
+func registerWebsiteRoutesWith(r *gin.Engine, db *sql.DB, cfg authConfig) {
+	initAuthDB(db)
 	for _, prefix := range []string{"/web", "/api/web"} {
-		registerWebsiteGroup(r.Group(prefix, websiteCORS()), db)
+		g := r.Group(prefix, websiteCORS())
+		registerWebsiteGroup(g, db)
+		registerAuthRoutes(g, db, cfg) // auth_routes.go
 	}
 }
 
