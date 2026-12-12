@@ -23,12 +23,16 @@ The site reads from the database API at `VITE_API_BASE` (default `https://homese
 
 They must send CORS headers for `https://riftfit.win`.
 
-## Deploy to Cloudflare Pages
+## Deploy to Cloudflare Workers
 
-1. Add `riftfit.win` to Cloudflare and switch the domain's nameservers to the ones Cloudflare gives you.
-2. In Cloudflare Pages, connect this repo with **Root directory** `web`, **Build command** `npm run build` and **Output directory** `dist`.
-3. Optionally set `VITE_API_BASE` as an environment variable.
-4. Add `riftfit.win` as a custom domain on the Pages project.
+The site is a Cloudflare Worker called `riftfit` that serves the built files as static assets. `wrangler.jsonc` holds its name, compatibility date and assets folder. In the Worker's **Settings > Build**, connect this repo with:
+
+- **Root directory**: `web`
+- **Build command**: `npm run build`
+- **Deploy command**: `npx wrangler deploy`
+- **Non-production branch deploy command**: `npx wrangler versions upload` (PR branches upload a preview version and never replace the live site)
+
+Optionally set `VITE_API_BASE` as a build variable. `riftfit.win` is attached to the Worker as a Custom Domain.
 
 ## Notes
 
