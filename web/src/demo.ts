@@ -45,8 +45,8 @@ function build() {
     matches.push({
       match_id: id,
       played_at: at.toISOString(),
-      queue_id: 420,
-      game_mode: "CLASSIC",
+      queue_id: i % 7 === 3 ? 450 : i % 5 === 2 ? 440 : 420,
+      game_mode: i % 7 === 3 ? "ARAM" : "CLASSIC",
       duration_sec: duration,
       champion: CHAMPS[Math.floor(rand() * CHAMPS.length)],
       kills: Math.round(rand() * 10 + progress * 3),

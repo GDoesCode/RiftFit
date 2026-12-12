@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getPunishments, getRankHistory, getSummoner } from "../api";
 import type { MatchPunishment, RankPoint, Summoner } from "../types";
 import { useTicks } from "../ticks";
+import { rememberPlayer } from "../recent";
 import ProfileIcon from "../components/ProfileIcon";
 import SinceYouStarted from "../components/SinceYouStarted";
 import WorkoutChart from "../components/WorkoutChart";
@@ -20,7 +21,11 @@ export default function Profile({ puuid }: { puuid: string }) {
     setData(null);
     setError(null);
     Promise.all([getSummoner(puuid), getPunishments(puuid), getRankHistory(puuid)])
-      .then(([summoner, matches, ranks]) => !cancelled && setData({ summoner, matches, ranks }))
+      .then(([summoner, matches, ranks]) => {
+        if (cancelled) return;
+        rememberPlayer(summoner);
+        setData({ summoner, matches, ranks });
+      })
       .catch((err) => !cancelled && setError(err instanceof Error ? err.message : "Something went wrong."));
     return () => {
       cancelled = true;

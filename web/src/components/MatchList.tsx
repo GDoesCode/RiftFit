@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Exercise, MatchPunishment } from "../types";
 import { EXERCISES } from "../types";
 import type { useTicks } from "../ticks";
+import { isRanked, queueLabel } from "../queues";
 
 type Props = { matches: MatchPunishment[]; ticks: ReturnType<typeof useTicks> };
 
@@ -21,11 +22,13 @@ export default function MatchList({ matches, ticks }: Props) {
           const owed = EXERCISES.filter((ex) => m[ex.key] > 0);
           const allDone = owed.length > 0 && owed.every((ex) => ticks.isDone(m.match_id, ex.key));
           const won = m.plank_minutes === 0;
+          const queue = queueLabel(m.queue_id, m.game_mode);
           return (
             <li key={m.match_id} className={allDone ? "match done" : "match"}>
               <div className="match-info">
                 <span className={won ? "result win" : "result loss"}>{won ? "Win" : "Loss"}</span>
                 <strong>{m.champion ?? "Unknown"}</strong>
+                {queue && <span className={isRanked(m.queue_id) ? "queue ranked" : "queue"}>{queue}</span>}
                 <span className="muted">
                   {m.kills ?? "?"}/{m.deaths ?? "?"}/{m.assists ?? "?"}
                   {m.cs != null && m.duration_sec ? ` · ${(m.cs / (m.duration_sec / 60)).toFixed(1)} CS/min` : ""}
