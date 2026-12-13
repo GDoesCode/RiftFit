@@ -6,7 +6,7 @@ CONFIG_FILE = "user_config.json"
 
 PLATFORM_URL = "euw1.api.riotgames.com"
 REGION_URL = "europe.api.riotgames.com"
-PROXY_BASE_URL = "https://homeserver.tailc3477d.ts.net" # Tailscale Funnel
+PROXY_BASE_URL = "https://api.riftfit.win" # Cloudflare Tunnel to the home server
 
 # Fitness Multipliers
 DEATH_PUNISHMENT_MULTIPLIER = 1
