@@ -9,7 +9,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import type { ReactNode } from "react";
 import type { Exercise } from "./types";
 
-const API_BASE = (import.meta.env.VITE_API_BASE ?? "https://homeserver.tailc3477d.ts.net").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_BASE ?? "https://api.riftfit.win").replace(/\/$/, "");
 const TOKEN_KEY = "riftfit.session";
 
 export type User = { id: number; display_name: string; avatar_url: string; summoners: string[]; providers: string[] };

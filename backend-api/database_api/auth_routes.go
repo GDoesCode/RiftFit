@@ -6,7 +6,7 @@
 // summoner icon we ask for, which proves you control that account. Neither
 // Google nor Discord tells us which Riot account is yours.
 //
-// The site (riftfit.win) and this API (*.ts.net) are different sites, so
+// The site (riftfit.win) and this API (api.riftfit.win) are different origins, so
 // browsers won't send a cookie from one to the other. The site sends the
 // session as "Authorization: Bearer <token>" instead. Only the SHA-256 of a
 // token is stored.
@@ -18,7 +18,7 @@
 //	RIFT_FIT_GOOGLE_CLIENT_ID / RIFT_FIT_GOOGLE_CLIENT_SECRET
 //	RIFT_FIT_DISCORD_CLIENT_ID / RIFT_FIT_DISCORD_CLIENT_SECRET
 //	RIFT_FIT_API_PUBLIC_URL  public base of this API as the browser sees it
-//	    (default https://homeserver.tailc3477d.ts.net/api). Each provider's
+//	    (default https://api.riftfit.win/api). Each provider's
 //	    redirect URL is <this>/web/auth/<google|discord>/callback.
 //	RIFT_FIT_SITE_URL        where to send people after login (default https://riftfit.win)
 //	RIFT_FIT_RIOT_PROXY_URL  the riot_api service (default http://127.0.0.1:3000/)
@@ -85,7 +85,7 @@ func loadAuthConfig() authConfig {
 			discordProvider(getenvAny("RIFT_FIT_DISCORD_CLIENT_ID"), getenvAny("RIFT_FIT_DISCORD_CLIENT_SECRET"),
 				"https://discord.com/api"),
 		},
-		APIPublicURL: strings.TrimRight(or(getenvAny("RIFT_FIT_API_PUBLIC_URL"), "https://homeserver.tailc3477d.ts.net/api"), "/"),
+		APIPublicURL: strings.TrimRight(or(getenvAny("RIFT_FIT_API_PUBLIC_URL"), "https://api.riftfit.win/api"), "/"),
 		SiteURL:      strings.TrimRight(or(getenvAny("RIFT_FIT_SITE_URL"), "https://riftfit.win"), "/"),
 		RiotProxyURL: or(getenvAny("RIFT_FIT_RIOT_PROXY_URL"), "http://127.0.0.1:3000/"),
 		RiotPlatform: or(getenvAny("RIFT_FIT_RIOT_PLATFORM"), "euw1"),
