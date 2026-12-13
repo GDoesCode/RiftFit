@@ -1,15 +1,32 @@
 # RiftFit backend APIs
 
-Two small Go (gin) services that run on the homeserver behind Tailscale Funnel
-(`https://homeserver.tailc3477d.ts.net`):
+Two small Go (gin) services that run on the homeserver. They're reachable two ways,
+with the same paths on both:
 
-| Folder          | Binary / systemd service          | Port | Funnel path | What it does |
+- `https://api.riftfit.win` through a Cloudflare Tunnel (`cloudflared` on the
+  homeserver). The website and the Google/Discord sign-in use this one.
+- `https://homeserver.tailc3477d.ts.net` through Tailscale Funnel. The desktop app
+  still uses this one.
+
+
+| Folder          | Binary / systemd service          | Port | Path        | What it does |
 |-----------------|-----------------------------------|------|-------------|--------------|
 | `database_api/` | `rift_fit_backend_database_api`   | 8000 | `/api`      | Postgres store for summoners, matches, participants, punishments, rank history; `/web/...` routes for riftfit.win (read-only profiles, Google/Discord login, workout ticks) |
 | `riot_api/`     | `rift_fit_backend_riot_api`       | 3000 | `/api/riot` | Proxy that adds the Riot API key to requests for `*.riotgames.com`, so the key never ships in the app |
 
 Funnel strips its path prefix, so the app's `https://<host>/api/matches` reaches
-the database API as `/matches`, and the website's `/api/web/...` arrives as `/web/...`.
+the database API as `/matches`. The tunnel can't strip prefixes, so each service
+also strips its own (`prefix.go`): `/api/matches` and `/matches` both work.
+
+### Cloudflare Tunnel routes
+
+In Cloudflare Zero Trust → Networks → Tunnels, the tunnel has two public hostnames
+for `api.riftfit.win`, in this order (the more specific path first):
+
+| Path          | Service                 |
+|---------------|-------------------------|
+| `^/api/riot`  | `http://localhost:3000` |
+| `^/api`       | `http://localhost:8000` |
 
 ## Environment
 
@@ -32,7 +49,7 @@ neither, the site stays read-only for everyone and the login routes answer 503.
 | database_api | `RIFT_FIT_GOOGLE_CLIENT_SECRET`   | (none, Google off) |
 | database_api | `RIFT_FIT_DISCORD_CLIENT_ID`      | (none, Discord off) |
 | database_api | `RIFT_FIT_DISCORD_CLIENT_SECRET`  | (none, Discord off) |
-| database_api | `RIFT_FIT_API_PUBLIC_URL`         | `https://homeserver.tailc3477d.ts.net/api` |
+| database_api | `RIFT_FIT_API_PUBLIC_URL`         | `https://api.riftfit.win/api` |
 | database_api | `RIFT_FIT_SITE_URL`               | `https://riftfit.win` |
 | database_api | `RIFT_FIT_RIOT_PROXY_URL`         | `http://127.0.0.1:3000/` (the riot_api service) |
 | database_api | `RIFT_FIT_RIOT_PLATFORM`          | `euw1` |
@@ -41,11 +58,11 @@ neither, the site stays read-only for everyone and the login routes answer 503.
 OAuth consent screen (External, app name RiftFit, scopes `openid` and `profile`
 only), then **Credentials → Create credentials → OAuth client ID → Web application**
 with the authorised redirect URI
-`https://homeserver.tailc3477d.ts.net/api/web/auth/google/callback`. Copy the client ID and secret.
+`https://api.riftfit.win/api/web/auth/google/callback`. Copy the client ID and secret.
 
 **Discord:** create an application at https://discord.com/developers/applications,
 open **OAuth2**, add the redirect
-`https://homeserver.tailc3477d.ts.net/api/web/auth/discord/callback`, and copy the
+`https://api.riftfit.win/api/web/auth/discord/callback`, and copy the
 client ID and client secret.
 
 On start the API creates its new tables (`users`, `user_identities`, `sessions`,

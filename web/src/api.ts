@@ -1,7 +1,7 @@
 import type { MatchPunishment, RankPoint, Summoner } from "./types";
 import { demoPunishments, demoRanks, demoSummoner, DEMO_PUUID } from "./demo";
 
-const API_BASE = (import.meta.env.VITE_API_BASE ?? "https://homeserver.tailc3477d.ts.net").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_BASE ?? "https://api.riftfit.win").replace(/\/$/, "");
 
 async function get<T>(path: string): Promise<T> {
   let resp: Response;

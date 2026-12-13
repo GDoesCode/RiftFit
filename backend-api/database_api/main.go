@@ -131,7 +131,8 @@ func main() {
 	if port == "" {
 		port = "8000"
 	}
-	log.Fatal(r.Run(":" + port))
+	// "/api" is stripped by Funnel but not by the Cloudflare Tunnel (prefix.go).
+	log.Fatal(http.ListenAndServe(":"+port, stripPathPrefix("/api", r)))
 }
 
 // getenvAny returns the first non-empty environment variable out of names.

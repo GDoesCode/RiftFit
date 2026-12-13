@@ -86,7 +86,8 @@ func main() {
 	})
 
 	log.Printf("Riot Proxy server running on port %s\n", port)
-	log.Fatal(r.Run(":" + port))
+	// "/api/riot" is stripped by Funnel but not by the Cloudflare Tunnel (prefix.go).
+	log.Fatal(http.ListenAndServe(":"+port, stripPathPrefix("/api/riot", r)))
 }
 
 // checkRiotURL only lets through https URLs whose host is riotgames.com or a
