@@ -58,7 +58,7 @@ export default function Account({ query }: { query: string }) {
             <li key={p}>
               {label(p)}{" "}
               {user.providers.length > 1 && (
-                <button className="link" disabled={busy} onClick={() => act(async () => setUser(await unlinkProvider(p)))}>
+                <button className="btn btn-sm btn-quiet" disabled={busy} onClick={() => act(async () => setUser(await unlinkProvider(p)))}>
                   Unlink
                 </button>
               )}
@@ -68,7 +68,7 @@ export default function Account({ query }: { query: string }) {
         {providers
           .filter((p) => !user.providers.includes(p.name))
           .map((p) => (
-            <button key={p.name} className={`provider ${p.name}`} disabled={busy} onClick={() => act(() => linkProvider(p.name))}>
+            <button key={p.name} className={`btn provider ${p.name}`} disabled={busy} onClick={() => act(() => linkProvider(p.name))}>
               Link {p.label}
             </button>
           ))}
@@ -86,7 +86,7 @@ export default function Account({ query }: { query: string }) {
           </ul>
         )}
 
-        <button className="link" onClick={signOut}>
+        <button className="btn sign-out" onClick={signOut}>
           Sign out
         </button>
       </section>

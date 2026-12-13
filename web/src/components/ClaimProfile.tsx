@@ -39,8 +39,11 @@ export default function ClaimProfile({ puuid }: { puuid: string }) {
   if (!user)
     return (
       <p className="muted small claim">
-        This is a read-only view. Is this you?{" "}
-        <a href={signInHref(`/p/${encodeURIComponent(puuid)}`)}>Sign in</a> to tick off your workouts.
+        Is this you?{" "}
+        <a className="btn btn-sm" href={signInHref(`/p/${encodeURIComponent(puuid)}`)}>
+          Sign in
+        </a>{" "}
+        to tick off your workouts.
       </p>
     );
 
@@ -49,7 +52,7 @@ export default function ClaimProfile({ puuid }: { puuid: string }) {
       <p className="muted small claim">
         <span className="owner-badge">Your profile</span>{" "}
         <button
-          className="link"
+          className="btn btn-sm btn-quiet"
           disabled={busy}
           onClick={() =>
             run(
@@ -67,8 +70,7 @@ export default function ClaimProfile({ puuid }: { puuid: string }) {
   if (!challenge)
     return (
       <p className="muted small claim">
-        Read-only view.{" "}
-        <button className="link" disabled={busy} onClick={() => run(() => startClaim(puuid), setChallenge)}>
+        <button className="btn btn-sm" disabled={busy} onClick={() => run(() => startClaim(puuid), setChallenge)}>
           This is me
         </button>
         {error && <span className="error"> {error}</span>}
@@ -89,7 +91,7 @@ export default function ClaimProfile({ puuid }: { puuid: string }) {
         </p>
         <div className="claim-actions">
           <button
-            className="check"
+            className="btn btn-primary"
             disabled={busy || left === 0}
             onClick={() =>
               run(
@@ -103,10 +105,10 @@ export default function ClaimProfile({ puuid }: { puuid: string }) {
           >
             {busy ? "Checking…" : "Check"}
           </button>
-          <button className="link" disabled={busy} onClick={() => run(() => startClaim(puuid), setChallenge)}>
+          <button className="btn" disabled={busy} onClick={() => run(() => startClaim(puuid), setChallenge)}>
             New icon
           </button>
-          <button className="link" onClick={() => setChallenge(null)}>
+          <button className="btn btn-quiet" onClick={() => setChallenge(null)}>
             Cancel
           </button>
         </div>

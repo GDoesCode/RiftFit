@@ -58,7 +58,7 @@ export default function Home() {
             <option key={p.puuid} value={p.name} />
           ))}
         </datalist>
-        <button type="submit" disabled={loading}>
+        <button type="submit" className="btn btn-primary" disabled={loading}>
           {loading ? "Searching…" : "Find me"}
         </button>
       </form>

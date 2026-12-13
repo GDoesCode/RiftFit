@@ -25,7 +25,7 @@ export default function SignIn({ query }: { query: string }) {
       {providers && providers.length === 0 && <p className="muted">Signing in isn't switched on yet. Check back soon.</p>}
       <div className="provider-buttons">
         {providers?.map((p) => (
-          <a key={p.name} className={`provider ${p.name}`} href={providerStartUrl(p.name, ret)}>
+          <a key={p.name} className={`btn provider ${p.name}`} href={providerStartUrl(p.name, ret)}>
             Continue with {p.label}
           </a>
         ))}
