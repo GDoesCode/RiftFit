@@ -1,12 +1,12 @@
 # RiftFit backend APIs
 
-Two small Go (gin) services that run on the homeserver. They're reachable two ways,
-with the same paths on both:
+Two small Go (gin) services that run on the homeserver, reachable at
+`https://api.riftfit.win` through a Cloudflare Tunnel (`cloudflared` on the
+homeserver). The website, the Google/Discord sign-in and the desktop app all use it.
 
-- `https://api.riftfit.win` through a Cloudflare Tunnel (`cloudflared` on the
-  homeserver). The website and the Google/Discord sign-in use this one.
-- `https://homeserver.tailc3477d.ts.net` through Tailscale Funnel. The desktop app
-  still uses this one.
+App versions released before this change still call the old Tailscale Funnel
+address (`https://homeserver.tailc3477d.ts.net`), so keep Funnel running until
+everyone has updated.
 
 
 | Folder          | Binary / systemd service          | Port | Path        | What it does |
@@ -14,9 +14,9 @@ with the same paths on both:
 | `database_api/` | `rift_fit_backend_database_api`   | 8000 | `/api`      | Postgres store for summoners, matches, participants, punishments, rank history; `/web/...` routes for riftfit.win (read-only profiles, Google/Discord login, workout ticks) |
 | `riot_api/`     | `rift_fit_backend_riot_api`       | 3000 | `/api/riot` | Proxy that adds the Riot API key to requests for `*.riotgames.com`, so the key never ships in the app |
 
-Funnel strips its path prefix, so the app's `https://<host>/api/matches` reaches
-the database API as `/matches`. The tunnel can't strip prefixes, so each service
-also strips its own (`prefix.go`): `/api/matches` and `/matches` both work.
+The tunnel routes by path but can't strip the prefix, so each service strips its
+own (`prefix.go`): the app's `https://api.riftfit.win/api/matches` reaches the
+database API as `/matches`. Unprefixed paths (what Funnel sent) still work too.
 
 ### Cloudflare Tunnel routes
 
@@ -141,6 +141,6 @@ sudo systemctl enable --now rift_fit_backend_database_api rift_fit_backend_riot_
 systemctl status rift_fit_backend_database_api rift_fit_backend_riot_api
 ```
 
-The ports don't change, so the Tailscale Funnel config stays as it is. If the
+The ports don't change, so the Cloudflare Tunnel routes stay as they are. If the
 watcher uses `sudo systemctl restart` without a password, update the service names
 in that sudoers rule too.
