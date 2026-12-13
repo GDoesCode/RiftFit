@@ -78,7 +78,8 @@ function Shell() {
       </main>
       <footer className="footer">
         RiftFit isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone
-        officially involved in producing or managing Riot Games properties.
+        officially involved in producing or managing Riot Games properties.{" "}
+        <a href="/privacy.html">Privacy policy</a>
       </footer>
     </div>
   );
