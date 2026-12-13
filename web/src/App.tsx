@@ -31,12 +31,12 @@ export default function App() {
 function AccountLink({ route }: { route: string }) {
   const { user, ready, signOut } = useAuth();
   if (!ready) return null;
-  if (!user) return <a href={signInHref(/^\/(login|signin|account)/.test(route) ? "/" : route)}>Sign in</a>;
+  if (!user) return <a className="btn btn-sm" href={signInHref(/^\/(login|signin|account)/.test(route) ? "/" : route)}>Sign in</a>;
   return (
     <span className="account">
       {user.avatar_url && <img src={user.avatar_url} alt="" width={22} height={22} />}
       <a href="#/account">{user.display_name}</a>
-      <button className="link" onClick={signOut}>
+      <button className="btn btn-sm btn-quiet" onClick={signOut}>
         Sign out
       </button>
     </span>

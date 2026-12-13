@@ -1,6 +1,6 @@
 // Website accounts (issue #27): sign in to a RiftFit account with Google or
 // Discord (you can link both), then claim your Riot account to tick off
-// workouts. Visitors get a read-only view.
+// workouts. Visitors can look but not tick.
 //
 // The session token lives in localStorage and goes out as a Bearer header,
 // because the API is on a different site from riftfit.win and browsers won't

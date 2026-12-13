@@ -20,17 +20,17 @@ export default function MatchList({ matches, ticks }: Props) {
             ? "Demo: ticks are saved in this browser."
             : ticks.canEdit
               ? "Tick off workouts as you do them."
-              : "Read-only. Only this player can tick these off."}
+              : "Only this player can tick these off."}
         </span>
       </div>
       {ticks.error && <p className="error small">{ticks.error}</p>}
       {ticks.pendingImport > 0 && (
         <p className="import small">
           This browser has {ticks.pendingImport} game{ticks.pendingImport === 1 ? "" : "s"} of ticks saved from before you signed in.{" "}
-          <button className="link" onClick={ticks.importLocal}>
+          <button className="btn btn-sm btn-primary" onClick={ticks.importLocal}>
             Add them to your profile
           </button>{" "}
-          <button className="link" onClick={ticks.dismissImport}>
+          <button className="btn btn-sm btn-quiet" onClick={ticks.dismissImport}>
             Discard
           </button>
         </p>
@@ -67,7 +67,7 @@ export default function MatchList({ matches, ticks }: Props) {
                   />
                 ))}
                 {owed.length > 1 && ticks.canEdit && (
-                  <button className="link" onClick={() => ticks.setMatch(m.match_id, owed.map((ex) => ex.key), !allDone)}>
+                  <button className="btn btn-sm" onClick={() => ticks.setMatch(m.match_id, owed.map((ex) => ex.key), !allDone)}>
                     {allDone ? "Undo all" : "All done"}
                   </button>
                 )}
@@ -77,7 +77,7 @@ export default function MatchList({ matches, ticks }: Props) {
         })}
       </ul>
       {shown < matches.length && (
-        <button className="more" onClick={() => setShown(shown + PAGE)}>
+        <button className="btn more" onClick={() => setShown(shown + PAGE)}>
           Show more ({matches.length - shown} left)
         </button>
       )}
